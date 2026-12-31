@@ -63,7 +63,8 @@ export default function Studio({
     [error, notice] = useState("");
   const [preview, view] = useState(false);
   const fit = () => {
-    const e = area.current!;
+    const e = area.current;
+    if (!e) return;
     setZoom(Math.min(1, (e.clientWidth - 40) / img.width, (e.clientHeight - 40) / img.height));
   };
   useEffect(() => {
@@ -77,7 +78,12 @@ export default function Studio({
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
   useEffect(() => {
-    paint(surface.current!, img, objects);
+    if (!surface.current) return;
+    try {
+      paint(surface.current, img, objects);
+    } catch {
+      notice("Unable to render this image. Cancel and try a smaller file.");
+    }
   }, [objects, img]);
   function remember(base: Shape[]) {
     history((prev) => [...prev.slice(-49), base]);
@@ -105,7 +111,7 @@ export default function Studio({
     select(-1);
   }
   function point(e: PointerEvent) {
-    const r = surface.current!.getBoundingClientRect();
+    const r = e.currentTarget.getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(img.width, ((e.clientX - r.left) * img.width) / r.width)),
       y: Math.max(0, Math.min(img.height, ((e.clientY - r.top) * img.height) / r.height)),
@@ -148,7 +154,7 @@ export default function Studio({
     const g = gesture.current;
     if (!g || !e.isPrimary) return;
     if (g.action === "pan") {
-      area.current!.scrollBy(g.at.x - e.clientX, g.at.y - e.clientY);
+      area.current?.scrollBy(g.at.x - e.clientX, g.at.y - e.clientY);
       g.at = { x: e.clientX, y: e.clientY };
       return;
     }
@@ -204,12 +210,11 @@ export default function Studio({
     working(true);
     notice("");
     try {
-      paint(surface.current!, img, objects);
+      const canvas = surface.current;
+      if (!canvas) throw Error("Editor unavailable");
+      paint(canvas, img, objects);
       const blob = await new Promise<Blob>((resolve, reject) =>
-        surface.current!.toBlob(
-          (b) => (b ? resolve(b) : reject(Error("Cannot render PNG"))),
-          "image/png",
-        ),
+        canvas.toBlob((b) => (b ? resolve(b) : reject(Error("Cannot render PNG"))), "image/png"),
       );
       await apply(
         blob,

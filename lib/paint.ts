@@ -16,25 +16,26 @@ export function bounds(s: Shape) {
   };
 }
 export function paint(canvas: HTMLCanvasElement, img: ImageBitmap, items: Shape[]) {
-  const ctx = canvas.getContext("2d", { alpha: false })!;
+  const ctx = canvas.getContext("2d", { alpha: false });
+  if (!ctx) throw Error("Canvas unavailable");
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0);
   // Mask first so overlapping filters never sample original sensitive pixels.
-  function mask() {
+  const mask = () => {
     for (const s of items)
       if (s.tool === "Redact") {
         const { x, y, w, h } = bounds(s);
         ctx.fillStyle = s.color;
         ctx.fillRect(x, y, w, h);
       }
-  }
+  };
   mask();
   let count = 0;
   for (const s of items) {
     const { x, y, w, h } = bounds(s);
     const a = s.points[0],
-      b = s.points.at(-1)!;
+      b = s.points[s.points.length - 1];
     ctx.save();
     ctx.fillStyle = ctx.strokeStyle = s.color;
     ctx.lineWidth = s.size;
@@ -87,7 +88,8 @@ export function paint(canvas: HTMLCanvasElement, img: ImageBitmap, items: Shape[
         const reduced = document.createElement("canvas");
         reduced.width = Math.max(1, Math.floor(w / (s.size * 4 + 4)));
         reduced.height = Math.max(1, Math.floor(h / (s.size * 4 + 4)));
-        const small = reduced.getContext("2d")!;
+        const small = reduced.getContext("2d");
+        if (!small) throw Error("Unable to render pixelation");
         small.imageSmoothingQuality = "high";
         small.drawImage(canvas, x, y, w, h, 0, 0, reduced.width, reduced.height);
         ctx.imageSmoothingEnabled = false;

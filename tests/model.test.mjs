@@ -6,6 +6,7 @@ test("base vectors are complete, unique and versioned", () => {
   const v = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
   assert.deepEqual(score(v), { level: "Critical", value: "9.8" });
   assert.equal(score(v + "/I:N"), null);
+  assert.equal(score("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:S/SA:N"), null);
   assert.equal(score(v.slice(0, -4)), null);
   assert.equal(score(v.replace("PR:N", "PR:Z")), null);
   assert.deepEqual(score(v.replaceAll(":H", ":N")), { level: "None", value: "0.0" });

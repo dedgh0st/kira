@@ -113,8 +113,8 @@ export function score(vector: string) {
         VI: "HLN",
         VA: "HLN",
         SC: "HLN",
-        SI: "HLNS",
-        SA: "HLNS",
+        SI: "HLN",
+        SA: "HLN",
       }
     : { AV: "NALP", AC: "LH", PR: "NLH", UI: "NR", S: "UC", C: "HLN", I: "HLN", A: "HLN" };
   const [prefix, ...fields] = v.split("/");
