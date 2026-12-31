@@ -1,0 +1,758 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import {
+  BookOpen,
+  ArrowLeft,
+  ArrowUp,
+  ArrowDown,
+  Plus,
+  FileText,
+  Check,
+  ClipboardCopy,
+  FileCheck2,
+  ImagePlus,
+  Scan,
+  Trash2,
+  Download,
+  History,
+  ShieldCheck,
+  Eye,
+} from "lucide-react";
+import { Brand, Field, Modal } from "./ui/common";
+import { Button } from "./ui/button";
+import {
+  type RecordData,
+  type Finding,
+  type Evidence,
+  type Report,
+  newFinding,
+  levels,
+  score,
+  check,
+  markdown,
+  rating,
+  distribution,
+  details,
+  sections,
+} from "@/lib/model";
+import { send, imageURL, message, download } from "@/lib/client";
+import { decode } from "@/lib/paint";
+import Library from "./library";
+import Studio from "./studio";
+
+function move<T>(list: T[], index: number, delta: number) {
+  const copy = list.slice();
+  copy.splice(index + delta, 0, ...copy.splice(index, 1));
+  return copy;
+}
+// Queue saves in order and always submit against the last acknowledged revision.
+function useDraft(record: RecordData) {
+  const [doc, write] = useState(record.doc),
+    [status, set] = useState("Saved"),
+    [version, rev] = useState(record.version);
+  const latest = useRef(doc),
+    saved = useRef(doc),
+    number = useRef(record.version),
+    flight = useRef<Promise<void> | null>(null);
+  function update(next: Report) {
+    latest.current = next;
+    write(next);
+    set("Saving…");
+  }
+  async function flush(): Promise<void> {
+    if (flight.current) await flight.current;
+    if (saved.current === latest.current) return;
+    if (flight.current) return flush();
+    const target = latest.current;
+    const job = send("save", { doc: target, version: number.current })
+      .then(async (res) => {
+        number.current = (await res.json()).version;
+        rev(number.current);
+        saved.current = target;
+        if (target === latest.current) set("Saved");
+      })
+      .catch((e) => {
+        set(message(e));
+        throw e;
+      })
+      .finally(() => {
+        flight.current = null;
+      });
+    flight.current = job;
+    await job;
+    if (saved.current !== latest.current) await flush();
+  }
+  useEffect(() => {
+    const timer = setTimeout(() => flush().catch(() => {}), 650);
+    const warn = (e: BeforeUnloadEvent) => {
+      if (saved.current !== latest.current) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [doc]);
+  return { doc, update, status, version, flush, number };
+}
+const formats = ["pdf", "docx", "zip"] as const;
+export default function Editor({
+  record,
+  back,
+}: {
+  record: RecordData;
+  back: () => Promise<void>;
+}) {
+  const { doc: d, update, status, version, flush, number } = useDraft(record);
+  const [id, focus] = useState(d.mode === "Bounty" ? d.findings[0]?.id : "");
+  const [review, show] = useState(false),
+    [ack, confirmReview] = useState(false),
+    [busy, working] = useState(false),
+    [warning, notify] = useState("");
+  const [finals, freeze] = useState(record.finals),
+    [preview, view] = useState(false);
+  const [edit, studio] = useState<{ img: ImageBitmap; old?: Evidence }>();
+  const picker = useRef<HTMLInputElement>(null);
+  const [library, browse] = useState(false);
+  const f = d.findings.find((item) => item.id === id),
+    index = d.findings.findIndex((item) => item.id === id);
+  const bounty = d.mode === "Bounty";
+  const valid = check(d),
+    cvss = f && score(f.vector);
+  function patch(fields: Partial<Report>) {
+    confirmReview(false);
+    update({ ...d, ...fields });
+  }
+  function change(fields: Partial<Finding>) {
+    patch({ findings: d.findings.map((item) => (item.id === id ? { ...item, ...fields } : item)) });
+  }
+  function pic(key: string, fields: Partial<Evidence>) {
+    if (f) change({ pictures: f.pictures.map((p) => (p.id === key ? { ...p, ...fields } : p)) });
+  }
+  function insert(item: Finding) {
+    browse(false);
+    view(false);
+    patch({ findings: [...d.findings, item] });
+    focus(item.id);
+  }
+  function add() {
+    insert(newFinding());
+  }
+  function reportField(
+    key: keyof Omit<Report, "findings" | "id" | "mode">,
+    label: string,
+    rows?: number,
+  ) {
+    return <Field name={label} value={d[key]} update={(v) => patch({ [key]: v })} rows={rows} />;
+  }
+  function field(
+    key: keyof Omit<Finding, "pictures" | "retests" | "severity" | "id">,
+    label: string,
+    rows?: number,
+  ) {
+    return (
+      f && <Field name={label} value={f[key]} update={(v) => change({ [key]: v })} rows={rows} />
+    );
+  }
+  async function load(file: Blob, old?: Evidence) {
+    try {
+      notify("");
+      const img = await decode(file);
+      studio({ img, old });
+    } catch (e) {
+      notify(message(e));
+    }
+  }
+  function close() {
+    edit?.img.close();
+    studio(undefined);
+  }
+  async function apply(blob: Blob, pixelated: boolean) {
+    if (!f || !edit) throw Error("Choose a finding first");
+    if (!edit.old && f.pictures.length >= 40) throw Error("A finding can contain up to 40 images.");
+    const res = await send("image&id=" + d.id, blob);
+    const key = (await res.json()).id;
+    const p = {
+      id: key,
+      caption: edit.old?.caption || "",
+      reviewed: false,
+      pixelated: pixelated || !!edit.old?.pixelated,
+    };
+    const others = f.pictures.filter((item) => item.id !== edit.old?.id);
+    if (others.some((item) => item.id === key)) {
+      if (edit.old && f.pictures.some((item) => item.id === edit.old?.id))
+        throw Error("This result duplicates another image in this finding.");
+      await flush();
+      close();
+      return;
+    }
+    change({
+      pictures: edit.old
+        ? f.pictures.map((item) => (item.id === edit.old?.id ? p : item))
+        : [...others, p],
+    });
+    await flush();
+    close();
+  }
+  async function run(task: () => Promise<void>) {
+    working(true);
+    notify("");
+    try {
+      await flush();
+      await task();
+    } catch (e) {
+      notify(message(e));
+    } finally {
+      working(false);
+    }
+  }
+  function exportFile(format: string, final = false) {
+    run(async () => {
+      const res = await send((final ? "final" : "export") + "&id=" + d.id, {
+        version: number.current,
+        format,
+        reviewed: ack,
+      });
+      if (final) freeze([number.current, ...finals]);
+      else await download(res);
+    });
+  }
+  const final = finals.includes(version) && status === "Saved";
+  return (
+    <main
+      className="shell"
+      onPaste={(e) => {
+        if (!f || edit || review || library || busy) return;
+        const file = e.clipboardData.files[0];
+        if (file) {
+          e.preventDefault();
+          load(file);
+        }
+      }}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (f && !edit && !review && !library && !busy && e.dataTransfer.files[0])
+          load(e.dataTransfer.files[0]);
+      }}
+    >
+      <aside className="rail">
+        <Brand />
+        <button type="button" disabled={busy} onClick={() => run(back)}>
+          <ArrowLeft />
+          All reports
+        </button>
+        <small className="eyebrow">Report</small>
+        <button type="button" aria-pressed={!f} onClick={() => focus("")}>
+          <FileText />
+          Overview
+        </button>
+        <div className="row spread">
+          <small className="eyebrow">Findings · {d.findings.length}</small>
+          <button type="button" title="Add finding" onClick={add}>
+            <Plus />
+          </button>
+        </div>
+        <div className="finding-list">
+          {d.findings.map((item, i) => (
+            <button
+              type="button"
+              key={item.id}
+              aria-pressed={item.id === id}
+              onClick={() => focus(item.id)}
+            >
+              <i className={score(item.vector)?.level || item.severity} />
+              <span className="truncate">{item.title || "Finding " + (i + 1)}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={add}>
+          <Plus />
+          Add finding
+        </button>
+        <button type="button" onClick={() => browse(true)}>
+          <BookOpen />
+          Finding library
+        </button>
+        <div className="grow" />
+        <button type="button" onClick={() => show(true)}>
+          <History />
+          Final versions · {finals.length}
+        </button>
+      </aside>
+      {library && <Library close={() => browse(false)} insert={insert} />}
+      <section className="home">
+        <header className="row spread">
+          <strong className="truncate">{d.title || "Untitled report"}</strong>
+          <div className="row shrink-0">
+            {status === "Saved" ? (
+              <span className="row tiny">
+                <Check />
+                {final ? "Final v" + version : status}
+              </span>
+            ) : status === "Saving…" ? (
+              <small>{status}</small>
+            ) : (
+              <Button variant="outline" onClick={() => run(async () => {})}>
+                Retry save
+              </Button>
+            )}
+            <Button variant="outline" title="Toggle preview" onClick={() => view(!preview)}>
+              <Eye />
+              {preview ? "Edit" : "Preview"}
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                confirmReview(false);
+                show(true);
+              }}
+            >
+              <FileCheck2 />
+              Review & export
+            </Button>
+          </div>
+        </header>
+        {warning && !review && (
+          <p className="alert" role="alert">
+            {warning}
+          </p>
+        )}
+        {status !== "Saving…" && status !== "Saved" && (
+          <p className="alert" role="alert">
+            {status}
+          </p>
+        )}
+        {preview ? (
+          <article className="paper">
+            <small className="eyebrow">
+              {d.brand} · {d.classification} · {d.mode} · {final ? "Final" : "Draft"}
+            </small>
+            <h1 style={{ color: d.accent }}>{d.title}</h1>
+            <p>{distribution(d)}</p>
+            <p>
+              {d.client} · {d.author}
+            </p>
+            {sections(d).map(([k, v]) => (
+              <div key={k}>
+                <h2>{k}</h2>
+                <p>{v}</p>
+              </div>
+            ))}
+            {d.findings.map((item, i) => (
+              <section key={item.id}>
+                <h2>
+                  F{i + 1} · {item.title}
+                </h2>
+                {details(item).map(([k, v], j) => (
+                  <div key={k + j}>
+                    <strong>{k}</strong>
+                    <p>{v}</p>
+                  </div>
+                ))}
+                {item.pictures.map((p) => (
+                  <figure key={p.id}>
+                    <img src={imageURL(p.id)} alt={p.caption} />
+                    <figcaption>{p.caption}</figcaption>
+                  </figure>
+                ))}
+              </section>
+            ))}
+          </article>
+        ) : (
+          <fieldset disabled={busy || !!edit} className="desk editor stack">
+            {!f ? (
+              <>
+                <div>
+                  <small className="eyebrow">{d.mode} report</small>
+                  <h1>Overview</h1>
+                </div>
+                <div className="panel stack">
+                  {reportField("title", "Report title")}
+                  <div className="duo">
+                    {reportField("client", bounty ? "Program (optional)" : "Client name")}
+                    {reportField("author", "Author")}
+                  </div>
+                  {reportField("summary", bounty ? "Summary" : "Executive summary", 4)}
+                  {!bounty && (
+                    <>
+                      <details>
+                        <summary>Document branding</summary>
+                        <div className="stack mt-4">
+                          {reportField("brand", "Company or studio")}
+                          {reportField("classification", "Classification")}
+                          <label className="row">
+                            Heading color
+                            <input
+                              type="color"
+                              value={d.accent}
+                              onChange={(e) => patch({ accent: e.target.value })}
+                            />
+                          </label>
+                        </div>
+                      </details>
+                      {reportField("period", "Testing period")}
+                      <div className="duo">
+                        {reportField("scope", "Scope", 3)}
+                        {reportField("exclusions", "Out of scope", 3)}
+                      </div>
+                      {reportField("method", "Methodology", 3)}
+                      {reportField("limits", "Limitations", 2)}
+                      {reportField("roadmap", "Remediation roadmap", 3)}
+                    </>
+                  )}
+                </div>
+                <div className="row spread">
+                  <h2>Findings</h2>
+                  <Button onClick={add}>
+                    <Plus />
+                    Add finding
+                  </Button>
+                </div>
+                {d.findings.map((item) => (
+                  <button
+                    type="button"
+                    className="panel row spread"
+                    key={item.id}
+                    onClick={() => focus(item.id)}
+                  >
+                    {item.title || "Untitled finding"}
+                    <span className="pill">{rating(item)}</span>
+                  </button>
+                ))}
+              </>
+            ) : (
+              <>
+                <div className="row spread">
+                  <div>
+                    <small className="eyebrow">Finding {String(index + 1).padStart(2, "0")}</small>
+                    <h1>{f.title || "New finding"}</h1>
+                  </div>
+                  <div className="row">
+                    <Button
+                      title="Move up"
+                      variant="outline"
+                      disabled={!index}
+                      onClick={() => patch({ findings: move(d.findings, index, -1) })}
+                    >
+                      <ArrowUp />
+                    </Button>
+                    <Button
+                      title="Move down"
+                      variant="outline"
+                      disabled={index === d.findings.length - 1}
+                      onClick={() => patch({ findings: move(d.findings, index, 1) })}
+                    >
+                      <ArrowDown />
+                    </Button>
+                    <Button
+                      title="Delete finding"
+                      variant="outline"
+                      onClick={() => {
+                        if (confirm("Remove this finding from the draft?")) {
+                          patch({ findings: d.findings.filter((item) => item.id !== id) });
+                          focus("");
+                        }
+                      }}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </div>
+                <div className="panel stack">
+                  {field("title", "Finding title")}
+                  {field("asset", "Affected assets or endpoints", 2)}
+                  <div className="duo">
+                    <label>
+                      Severity
+                      <select
+                        disabled={!!f.vector}
+                        value={cvss?.level || f.severity}
+                        onChange={(e) =>
+                          change({ severity: e.target.value as Finding["severity"] })
+                        }
+                      >
+                        {levels.map((level) => (
+                          <option key={level}>{level}</option>
+                        ))}
+                      </select>
+                    </label>
+                    {field("priority", "Business priority and rationale")}
+                  </div>
+                  {field("vector", "CVSS 3.1 or 4.0 base vector (optional)")}
+                  {f.vector && (
+                    <span className="note">{cvss ? rating(f) : "Invalid base vector"}</span>
+                  )}
+                  {field("description", "Description", 4)}
+                  {field("steps", "Steps to reproduce", 4)}
+                  {bounty && (
+                    <div className="duo">
+                      {field("expected", "Expected behavior", 3)}
+                      {field("actual", "Actual behavior", 3)}
+                    </div>
+                  )}
+                  {field("impact", "Impact", 3)}
+                </div>
+                <div className="panel stack">
+                  <div className="row spread">
+                    <h2>Evidence</h2>
+                    <span className="row tiny">
+                      <ShieldCheck />
+                      Edited locally
+                    </span>
+                  </div>
+                  <input
+                    hidden
+                    ref={picker}
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) load(file);
+                      e.target.value = "";
+                    }}
+                  />
+                  <button type="button" className="drop" onClick={() => picker.current?.click()}>
+                    <ImagePlus />
+                    <strong>Choose a screenshot, drag or paste</strong>
+                    <small>PNG or JPEG · Only the edited image is uploaded after Apply</small>
+                  </button>
+                  {f.pictures.map((p, i) => (
+                    <div className="stack" key={p.id}>
+                      <img
+                        className="evidence"
+                        src={imageURL(p.id)}
+                        alt={p.caption || "Evidence"}
+                      />
+                      <div className="row wrap">
+                        <Button
+                          variant="outline"
+                          onClick={() =>
+                            run(async () => {
+                              const response = await fetch(imageURL(p.id));
+                              await load(await response.blob(), p);
+                            })
+                          }
+                        >
+                          <Scan />
+                          Edit image
+                        </Button>
+                        <Button
+                          title="Earlier"
+                          variant="ghost"
+                          disabled={!i}
+                          onClick={() => change({ pictures: move(f.pictures, i, -1) })}
+                        >
+                          <ArrowUp />
+                        </Button>
+                        <Button
+                          title="Later"
+                          variant="ghost"
+                          disabled={i === f.pictures.length - 1}
+                          onClick={() => change({ pictures: move(f.pictures, i, 1) })}
+                        >
+                          <ArrowDown />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            if (confirm("Remove this image from the draft?"))
+                              change({ pictures: f.pictures.filter((x) => x.id !== p.id) });
+                          }}
+                        >
+                          <Trash2 />
+                          Remove
+                        </Button>
+                      </div>
+                      <Field
+                        name={"Figure " + (index + 1) + "." + (i + 1)}
+                        value={p.caption}
+                        update={(caption) => pic(p.id, { caption })}
+                        placeholder="Describe what this image shows"
+                      />
+                      <label className="row">
+                        <input
+                          type="checkbox"
+                          checked={p.reviewed}
+                          onChange={(e) => pic(p.id, { reviewed: e.target.checked })}
+                        />
+                        I checked this image for sensitive information
+                      </label>
+                    </div>
+                  ))}
+                </div>
+                <div className="panel stack">
+                  {field("remediation", "Remediation", 3)}
+                  {field("refs", "References", 2)}
+                </div>
+                <div className="panel stack">
+                  <div className="row spread">
+                    <h2>Retest history</h2>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        change({
+                          retests: [
+                            ...f.retests,
+                            {
+                              date: new Date().toISOString().slice(0, 10),
+                              status: "Unverified",
+                              notes: "",
+                            },
+                          ],
+                        })
+                      }
+                    >
+                      <Plus />
+                      Add retest
+                    </Button>
+                  </div>
+                  {f.retests.map((t, i) => (
+                    <div className="stack" key={i.toString() + f.id}>
+                      <div className="duo">
+                        <label>
+                          Date
+                          <input
+                            type="date"
+                            value={t.date}
+                            onChange={(e) => {
+                              if (e.target.value)
+                                change({
+                                  retests: f.retests.map((r, j) =>
+                                    i === j ? { ...r, date: e.target.value } : r,
+                                  ),
+                                });
+                            }}
+                          />
+                        </label>
+                        <label>
+                          Result
+                          <select
+                            value={t.status}
+                            onChange={(e) =>
+                              change({
+                                retests: f.retests.map((r, j) =>
+                                  i === j ? { ...r, status: e.target.value as typeof t.status } : r,
+                                ),
+                              })
+                            }
+                          >
+                            {["Fixed", "Partial", "Open", "Unverified"].map((x) => (
+                              <option key={x}>{x}</option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <Field
+                        name="Notes"
+                        rows={2}
+                        value={t.notes}
+                        update={(notes) =>
+                          change({
+                            retests: f.retests.map((r, j) => (i === j ? { ...r, notes } : r)),
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </fieldset>
+        )}
+      </section>
+      {edit && <Studio img={edit.img} close={close} apply={apply} />}
+      {review && (
+        <Modal
+          title="Review & export"
+          close={() => {
+            if (!busy) {
+              show(false);
+              notify("");
+            }
+          }}
+        >
+          <div className="stack">
+            <div>
+              <strong>
+                {valid.errors.length ? "Required before finalizing" : "Ready for review"}
+              </strong>
+              {valid.errors.map((e) => (
+                <p key={e} className="issue">
+                  {e}
+                </p>
+              ))}
+              {valid.warnings.map((w) => (
+                <p key={w} className="note">
+                  {w}
+                </p>
+              ))}
+            </div>
+            <div>
+              <strong>Download draft</strong>
+              <div className="row wrap mt-2">
+                {formats.map((x) => (
+                  <Button key={x} variant="outline" disabled={busy} onClick={() => exportFile(x)}>
+                    <Download />
+                    {x === "zip" ? "Markdown + images" : x.toUpperCase()}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <details>
+              <summary>Markdown preview</summary>
+              <pre>{markdown(d)}</pre>
+            </details>
+            <Button
+              variant="outline"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(markdown(d));
+                  notify("Copied Markdown");
+                } catch {
+                  notify("Select and copy the Markdown preview manually.");
+                }
+              }}
+            >
+              <ClipboardCopy />
+              Copy Markdown
+            </Button>
+            {!final && (
+              <>
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={ack}
+                    onChange={(e) => confirmReview(e.target.checked)}
+                  />
+                  I reviewed the content, evidence and warnings.
+                </label>
+                <Button
+                  disabled={!ack || busy || !!valid.errors.length}
+                  onClick={() => exportFile("pdf", true)}
+                >
+                  Finalize version
+                </Button>
+              </>
+            )}
+            {busy && <p>Preparing files…</p>}
+            {warning && <p role="status">{warning}</p>}
+            {finals.map((v) => (
+              <div className="row wrap" key={v}>
+                <strong>Final v{v}</strong>
+                {formats.map((x) => (
+                  <a key={x} href={`/api?action=download&id=${d.id}&version=${v}&format=${x}`}>
+                    {x.toUpperCase()}
+                  </a>
+                ))}
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </main>
+  );
+}

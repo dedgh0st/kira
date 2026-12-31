@@ -1,0 +1,159 @@
+import { test, expect } from "@playwright/test";
+import sharp from "sharp";
+import { unzipSync } from "fflate";
+import { randomUUID } from "node:crypto";
+test("owner, local evidence editing, exports, versions and access boundaries", async ({
+  page,
+  request,
+}, testInfo) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const label = (name: string) => page.getByLabel(name, { exact: true });
+  const screenshot = async (name: string) =>
+    page.screenshot({ path: testInfo.outputPath(name + ".png") });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(button("Create workspace")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await screenshot("setup");
+  const password = randomUUID();
+  await label("Display name").fill("Tester");
+  await label("Password").fill(password);
+  await button("Create workspace").click();
+  await expect(button("Create example")).toBeVisible();
+  await screenshot("home");
+  const post = (action: string, data: unknown) =>
+    page.request.post("/api?action=" + action, {
+      headers: { "x-kira": "1" },
+      data: data as object,
+    });
+  expect((await post("setup", { password, name: "Other" })).status()).toBe(403);
+  await button("Create example").click();
+  await button("Inactive sessions remain open").click();
+  await screenshot("finding");
+  const draft = (await (await page.request.get("/api")).json()).records[0];
+  const events: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST") events.push(r.url());
+  });
+  const canvas = page.locator("canvas");
+  const upload = async (color: string) => {
+    const marker = await sharp({
+      create: { width: 25, height: 20, channels: 3, background: color },
+    })
+      .png()
+      .toBuffer();
+    const png = await sharp({
+      create: { width: 360, height: 180, channels: 3, background: "#ffffff" },
+    })
+      .composite([{ input: marker, left: 90, top: 60 }])
+      .withMetadata()
+      .png()
+      .toBuffer();
+    await page
+      .locator("input[type=file]")
+      .setInputFiles({ name: "private.png", mimeType: "image/png", buffer: png });
+    await expect(canvas).toBeVisible();
+  };
+  await upload("blue");
+  await button("Cancel").click();
+  expect(events).toEqual([]);
+  const draw = async (name: string, x: number, y: number, w: number, h: number) => {
+    await button(name).click();
+    const rect = await canvas.boundingBox();
+    if (!rect) throw Error("Missing canvas");
+    const at = (n: number, len: number, dim: number) => (n * len) / dim;
+    await page.mouse.move(rect.x + at(x, rect.width, 360), rect.y + at(y, rect.height, 180));
+    await page.mouse.down();
+    await page.mouse.move(
+      rect.x + at(x + w, rect.width, 360),
+      rect.y + at(y + h, rect.height, 180),
+      { steps: 4 },
+    );
+    await page.mouse.up();
+  };
+  async function redact(color: string) {
+    await upload(color);
+    await page.getByTitle("Zoom in").click();
+    await draw("Pixelate", 45, 40, 150, 70);
+    await draw("Redact", 75, 45, 60, 50);
+    await draw("Rectangle", 180, 25, 80, 70);
+    await draw("Arrow", 310, 70, -40, -12);
+    await page.getByTitle("Undo").click();
+    await page.getByTitle("Redo").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Preview", exact: true }).click();
+    return canvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+  }
+  const a = await redact("blue");
+  await button("Cancel").click();
+  const b = await redact("red");
+  expect(a === b).toBeTruthy();
+  await screenshot("editor");
+  expect(events).toEqual([]);
+  await button("Apply").click();
+  await expect(label("Figure 1.1")).toBeVisible();
+  await label("Figure 1.1").fill("Masked test screenshot");
+  await page.getByRole("checkbox").check();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  const record = (await (await page.request.get("/api")).json()).records[0];
+  expect((await post("save", draft)).status()).toBe(409);
+  const url = "/api?action=image&id=" + record.doc.findings[0].pictures[0].id;
+  expect((await request.get(url)).status()).toBe(401);
+  const bytes = await (await page.request.get(url)).body();
+  const meta = await sharp(bytes).metadata();
+  expect(meta.exif).toBeUndefined();
+  const rgb = await sharp(bytes)
+    .extract({ left: 90, top: 60, width: 25, height: 20 })
+    .raw()
+    .toBuffer();
+  expect(rgb.every((v) => v === 0)).toBeTruthy();
+  await page.reload();
+  await page.getByText("Customer portal assessment", { exact: true }).click();
+  await button("Inactive sessions remain open").click();
+  await expect(label("Figure 1.1")).toHaveValue("Masked test screenshot");
+  await button("Review & export").click();
+  await page.getByRole("dialog").getByRole("checkbox").check();
+  await button("Finalize version").click();
+  await expect(page.getByRole("link", { name: "PDF" })).toBeVisible({ timeout: 15000 });
+  const endpoint =
+    "/api?action=download&id=" + record.doc.id + "&version=" + record.version + "&format=";
+  const get = async (format: string) => (await page.request.get(endpoint + format)).body();
+  const initial = await get("pdf");
+  expect(initial.subarray(0, 4).toString()).toBe("%PDF");
+  await testInfo.attach("report.pdf", { body: initial, contentType: "application/pdf" });
+  const doc = unzipSync(await get("docx"));
+  const xml = Buffer.from(doc["word/document.xml"]).toString();
+  expect(xml).toContain("Masked test screenshot");
+  expect(xml).toContain("Remediation");
+  expect(Buffer.from(unzipSync(await get("zip"))["evidence/1-1.png"]).equals(bytes)).toBeTruthy();
+  await page.getByTitle("Close", { exact: true }).click();
+  await page.getByRole("textbox", { name: "Impact", exact: true }).fill("New revision");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect(initial.equals(await get("pdf"))).toBeTruthy();
+  await button("All reports").click();
+  await page.getByTitle("Sign out").click();
+  await expect(button("Sign in")).toBeVisible();
+  expect((await page.request.get(endpoint + "pdf")).status()).toBe(401);
+  await label("Password").fill(password);
+  await button("Sign in").click();
+  await button("New report").first().click();
+  await page.getByRole("button", { name: /Bug bounty Single submission/ }).click();
+  await label("Report title").fill("Research note");
+  await button("Create report").click();
+  await expect(label("Expected behavior")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 830 });
+  await screenshot("mobile");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBeTruthy();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await button("Finding library").click();
+  await button("New template").click();
+  await page.getByRole("dialog").getByLabel("Title").fill("Template test");
+  await button("Save template").click();
+  await button("Insert").click();
+  await expect(page.getByRole("textbox", { name: "Finding title" })).toHaveValue("Template test");
+  await expect(label("Affected assets or endpoints")).toHaveValue("");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

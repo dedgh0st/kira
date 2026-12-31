@@ -1,0 +1,24 @@
+import { defineConfig } from "@playwright/test";
+import path from "node:path";
+import os from "node:os";
+import { mkdtempSync } from "node:fs";
+const baseURL = "http://127.0.0.1:3276";
+export default defineConfig({
+  testDir: "tests",
+  testMatch: "**/*.spec.ts",
+  workers: 1,
+  timeout: 75000,
+  use: {
+    baseURL,
+    actionTimeout: 8500,
+    launchOptions: { executablePath: process.env.KIRA_CHROMIUM },
+  },
+  webServer: {
+    command: "pnpm start -p 3276",
+    url: baseURL + "/api",
+    env: {
+      KIRA_DATA: mkdtempSync(path.join(os.tmpdir(), "kira-test-")),
+      NEXT_TELEMETRY_DISABLED: "1",
+    },
+  },
+});

@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kira · Solo
 
-## Getting Started
+A self-hosted reporting workspace for a single pentester or bounty researcher. This branch is an early rewrite for personal evaluation. The previous app remains on `main`. This version starts with a separate SQLite database and does not import Supabase records.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Use Node.js 24.15 or later in the 24.x line and pnpm 11.25.0. Package installation needs internet access. The installed application uses local fonts, server storage and renderers.
+
+```sh
+git clone --branch rewrite/solo https://github.com/dedgh0st/kira.git
+cd kira
+corepack enable
+pnpm install --frozen-lockfile
+pnpm build
+pnpm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [the local workspace](http://127.0.0.1:3000) on the host. The first visitor creates the owner account. Complete setup on a trusted machine and keep the password in a password manager. Sessions expire after 12 hours. There is no email recovery service.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+For development use `pnpm dev`. For Docker use `docker compose up --build -d`. Compose publishes only on loopback and stores the database in the `reports` volume mounted at `/data`. Native runs store data in `data/kira.sqlite` or a private directory specified by `KIRA_DATA`. Run one instance per data directory. Never point it at a public directory. Keep the installation local. Remote access would need a separate security review and HTTPS.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## First report
 
-## Learn More
+1. Create an example with synthetic data, or choose **New report** and select Pentest or Bug bounty.
+2. Use Overview for client details, scope, period, methodology and report branding. Add findings or insert an independent copy from the finding library. Enter a manual severity or a complete CVSS 3.1 or 4.0 base vector.
+3. In a finding, paste, drop or select a screenshot. Mark it up, then use **Redact** for sensitive areas. Inspect the entire image at actual size before selecting **Preview** and **Apply**. Give the image a caption and confirm the privacy check.
+4. Wait for **Saved** before leaving. On a revision conflict, copy your edits before reloading. Review the generated files under **Review & export**. Plain text fields preserve line breaks. The Markdown export uses relative image links inside a ZIP. Check the destination program's formatting and upload the attachments manually.
+5. A final version stores its PDF, DOCX and ZIP together. Subsequent saves create a working revision. Version numbers follow draft saves and can skip numbers. Final versions remain available in the editor. Archive hides a report from active lists.
 
-To learn more about Next.js, take a look at the following resources:
+## Data handling
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Editing runs in browser memory. Cancel discards local edits. Apply uploads a flattened PNG. Pixelation may leave information readable. A solid mask overwrites selected pixels in the rendered image. It cannot hide anything outside the selection. The source file and system clipboard remain under your control.
+- Images accept PNG and JPEG up to 24 MiB and 16 megapixels. Uploaded renders are limited to 32 MiB. Keep individual assessments small while testing. Rendering runs in memory.
+- Removing or replacing an image in a draft does not guarantee erasure of previously uploaded copies, final reports, downloads or backups. If a secret was ever visible in a saved image, revoke it and review every retained copy.
+- Protect the host, storage volume, clipboard and exports. The database and downloaded reports are plaintext. Use encrypted storage and a secure delivery channel. Quality checks do not detect every secret. Use synthetic evidence until you have validated the workflow for your environment.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Backup and restore
 
-## Deploy on Vercel
+The storage utility creates a consistent SQLite snapshot and removes active sessions from the snapshot. It streams plaintext through the pipe. Use GnuPG on the host and protect its passphrase separately. Keep backups outside the repository. Temporary staging files are created under the data directory.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+set -eo pipefail
+umask 077
+node scripts/storage.mjs backup | gpg --symmetric --output "$HOME/kira-backup.gpg"
+gpg --decrypt "$HOME/kira-backup.gpg" | KIRA_DATA="$HOME/kira-restored" node scripts/storage.mjs restore
+KIRA_DATA="$HOME/kira-restored" pnpm start
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Stop the original server before using the same port. Restore only a trusted backup into a new directory. The utility refuses to overwrite an existing database. For Docker, replace the backup command before the pipe with `docker compose exec -T kira node scripts/storage.mjs backup`. Restore into a fresh volume with `docker compose -p kira-recovery run --rm -T kira node scripts/storage.mjs restore` after the pipe. Build the recovery project's image first. Verify sign-in, counts and previous downloads before switching over. Keep the previous image and its original volume for rollback.
+
+## Verification
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm audit --prod
+```
+
+Set `KIRA_CHROMIUM` to use an existing Chromium executable. Playwright creates a fresh temporary database and runs on loopback port 3276.
+
+See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes rich text and custom section layouts, branded logo assets, multi-report engagements, automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.

@@ -1,0 +1,187 @@
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import sharp from "sharp";
+import { z } from "zod";
+import { db, digest, login, owner, records, save, storePicture } from "@/lib/store";
+import { schema, check, template } from "@/lib/model";
+import { render } from "@/lib/exports";
+
+export const runtime = "nodejs";
+const headers = { "Cache-Control": "private, no-store" };
+const fail = (error: string, status = 400) => NextResponse.json({ error }, { status, headers });
+const json = (value: unknown) => NextResponse.json(value, { headers });
+const getToken = (r: NextRequest) => digest(r.cookies.get("kira")?.value || "");
+function authorized(r: NextRequest) {
+  return !!db()
+    .prepare("SELECT 1 FROM sessions WHERE hash=? AND expires>?")
+    .get(getToken(r), Date.now());
+}
+const types = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  zip: "application/zip",
+};
+function file(data: Uint8Array, format: keyof typeof types, label: string) {
+  return new Response(new Uint8Array(data), {
+    headers: {
+      ...headers,
+      "Content-Type": types[format],
+      "Content-Disposition": `attachment; filename="Kira-${label}.${format}"`,
+    },
+  });
+}
+export function GET(r: NextRequest) {
+  const q = r.nextUrl.searchParams;
+  const action = q.get("action");
+  const signed = authorized(r);
+  if (!action)
+    return json(
+      signed ? { setup: false, owner: owner()?.name, records: records() } : { setup: !owner() },
+    );
+  if (!signed) return fail("Sign in required", 401);
+  const id = q.get("id") || "";
+  const version = Number(q.get("version"));
+  if (action === "image") {
+    const picture = db().prepare("SELECT bytes FROM pictures WHERE id=?").get(id);
+    if (picture)
+      return new Response(new Uint8Array(picture.bytes as Uint8Array), {
+        headers: { ...headers, "Content-Type": "image/png" },
+      });
+  }
+  if (action === "download") {
+    const parsed = z.enum(["pdf", "docx", "zip"]).safeParse(q.get("format"));
+    if (!parsed.success) return fail("Unknown format");
+    const format = parsed.data;
+    const row = db()
+      .prepare(`SELECT ${format} AS bytes FROM snapshots WHERE report=? AND version=?`)
+      .get(id, version);
+    if (row) return file(row.bytes as Uint8Array, format, "v" + version);
+  }
+  return fail("Not found", 404);
+}
+async function limited(r: NextRequest, max: number) {
+  const reader = r.body?.getReader();
+  if (!reader) throw new Error("Body required");
+  const parts: Uint8Array[] = [];
+  let length = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > max) {
+      await reader.cancel();
+      throw new Error("Size limit");
+    }
+    parts.push(value);
+  }
+  return Buffer.concat(parts);
+}
+export async function POST(r: NextRequest) {
+  const q = r.nextUrl.searchParams;
+  const action = q.get("action");
+  if (r.headers.get("x-kira") !== "1" || r.headers.get("sec-fetch-site") === "cross-site")
+    return fail("Origin rejected", 403);
+  try {
+    if (action === "login" || action === "setup") {
+      const input = z
+        .object({ name: z.string().trim().max(100), password: z.string().min(12).max(256) })
+        .parse(JSON.parse((await limited(r, 4096)).toString()));
+      if (action === "setup" && !input.name) return fail("Enter your name");
+      const token = login(input.name, input.password, action === "setup");
+      if (!token) return fail("Unable to sign in. Check your password or retry in a minute.", 403);
+      const res = json({ ok: true });
+      res.cookies.set("kira", token, {
+        httpOnly: true,
+        sameSite: "strict",
+        secure: r.nextUrl.protocol === "https:" || r.headers.get("x-forwarded-proto") === "https",
+        path: "/",
+        maxAge: 43200,
+      });
+      return res;
+    }
+    if (!authorized(r))
+      return fail("Session expired. Sign in again in another tab, then retry.", 401);
+    if (action === "logout") {
+      db().prepare("DELETE FROM sessions WHERE hash=?").run(getToken(r));
+      const res = json({ ok: true });
+      res.cookies.delete("kira");
+      return res;
+    }
+    const id = q.get("id") || "";
+    if (action === "image") {
+      if (!db().prepare("SELECT 1 FROM reports WHERE id=?").get(id))
+        return fail("Save the report first");
+      const raw = await limited(r, 32 * 1024 * 1024);
+      const img = sharp(raw, { limitInputPixels: 16000000 });
+      const info = await img.metadata();
+      if (info.format !== "png" || (info.pages || 1) > 1) return fail("Expected a flat PNG");
+      const { data, info: out } = await img
+        .flatten({ background: "#ffffff" })
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      return json(storePicture(id, data, out.width, out.height));
+    }
+    const input = JSON.parse((await limited(r, 4 * 1024 * 1024)).toString());
+    if (action === "library" || action === "template" || action === "remove-template") {
+      if (action === "template") {
+        const item = template.parse(input);
+        if (!item.title.trim()) return fail("Template title required");
+        db()
+          .prepare(
+            "INSERT INTO templates VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body",
+          )
+          .run(item.id, JSON.stringify(item));
+      }
+      if (action === "remove-template")
+        db().prepare("DELETE FROM templates WHERE id=?").run(z.uuid().parse(input.id));
+      return json(
+        db()
+          .prepare("SELECT body FROM templates")
+          .all()
+          .map((row) => JSON.parse(String(row.body))),
+      );
+    }
+    const version = z.int().nonnegative().parse(input.version);
+    if (action === "save") {
+      const doc = schema.parse(input.doc);
+      if (!save(doc, version, input.archived === true))
+        return fail(
+          "A newer draft exists or an image is missing. Copy your edits before reloading.",
+          409,
+        );
+      return json({ version: version + 1 });
+    }
+    if (action === "export" || action === "final") {
+      const row = db().prepare("SELECT doc FROM reports WHERE id=? AND version=?").get(id, version);
+      if (!row) return fail("Draft changed. Reload before exporting.", 409);
+      const doc = schema.parse(JSON.parse(String(row.doc)));
+      const final = action === "final";
+      if (final && (check(doc).errors.length || !input.reviewed))
+        return fail("Complete the review first");
+      const format = z.enum(["pdf", "docx", "zip"]).parse(input.format);
+      const result = await render(
+        doc,
+        final ? "v" + version : "DRAFT",
+        (key) =>
+          db().prepare("SELECT bytes,w,h FROM pictures WHERE id=? AND report=?").get(key, id) as {
+            bytes: Uint8Array;
+            w: number;
+            h: number;
+          },
+      );
+      if (!final) return file(result[format], format, "draft");
+      const inserted = db()
+        .prepare(
+          "INSERT OR IGNORE INTO snapshots SELECT id,version,doc,?,?,? FROM reports WHERE id=? AND version=?",
+        )
+        .run(result.pdf, result.docx, result.zip, id, version);
+      if (!inserted.changes)
+        return fail("Version changed or already finalized. Reload to see saved versions.", 409);
+      return json({ version });
+    }
+    return fail("Unknown action");
+  } catch (error) {
+    if (error instanceof z.ZodError) return fail("Check required fields and size limits.");
+    return fail("Could not process this request. Check the file or storage limits and retry.");
+  }
+}
