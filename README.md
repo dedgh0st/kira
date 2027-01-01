@@ -184,11 +184,15 @@ Stop the original server before using the same port. Restore only a trusted back
 
 ## Verification
 
+See the [personal release checklist](docs/RELEASE.md) for the document readers, synthetic load measurements, dependency review and rollback procedure. The upgrade drill needs a full Git checkout.
+
 ```sh
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm check:licenses
 pnpm build
+pnpm check:release --upgrade
 pnpm exec playwright install --with-deps chromium webkit
 pnpm test:e2e
 KIRA_BROWSER=webkit pnpm test:e2e

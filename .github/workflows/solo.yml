@@ -20,15 +20,21 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: 24.22.3
       - run: corepack enable && corepack install --global pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
+      - run: pnpm check:licenses
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Install document readers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-writer poppler-utils fonts-liberation2
+      - name: Check document compatibility and schema rollback
+        run: pnpm check:release --upgrade
       - run: pnpm exec playwright install --with-deps chromium webkit
       - name: Chromium
         run: pnpm test:e2e

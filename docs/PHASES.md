@@ -46,13 +46,21 @@ Branch `rewrite/solo` memakai nomor fase untuk mengurutkan pekerjaan. [Backlog a
 
 **Batas privasi.** File JSON tidak terenkripsi. Tinjau teks dan tautan untuk mencari informasi klien sebelum berbagi. Lihat [panduan pustaka](../README.md#finding-library) untuk format, batas ukuran dan aturan duplikat.
 
-## Rencana sesudah fase 9
+## Fase 10 · Kesiapan rilis pribadi
 
-Fase 10 masih berupa usulan. Fase 11 dan 12 sudah masuk rencana pengembangan.
+| Bagian | Hasil implementasi | Cara memeriksa |
+| --- | --- | --- |
+| 10A · Beban | Uji laporan kosong, 5 temuan dengan 10 gambar, serta 50 temuan dengan 40 gambar. Catat durasi finalisasi dan puncak memori proses Node. | Jalankan `pnpm check:release --keep` setelah build. |
+| 10B · Kompatibilitas | Periksa ekspor PDF, DOCX melalui LibreOffice Writer dan ZIP Markdown. Uji tabel 100 baris, gambar 16 MP, nomor halaman, caption dan isolasi media. | Bandingkan sampel yang dihasilkan. Gambar yang tidak ditautkan harus tetap di luar ekspor. |
+| 10C · Pemulihan | Uji penyimpanan dan CLI asli skema 3, upgrade ke 4 dan rollback ke salinan terpisah dari cadangan terenkripsi. | Jalankan `pnpm check:release --upgrade` dari checkout dengan riwayat lengkap. |
+| 10D · Lisensi | Inventaris dependensi produksi per platform, pemeriksaan lisensi baru dan catatan atribusi. | Jalankan `pnpm check:licenses --json` dan periksa perubahan sebelum distribusi. |
+
+**Status verifikasi.** [Panduan rilis](RELEASE.md) mencatat hasil dan batas pengujian. Instalasi pnpm bersih dan runtime standalone lulus. Build Docker Compose masih perlu diverifikasi di lingkungan dengan akses registry dan ruang disk memadai. Microsoft Word belum diuji. Tidak ada rilis publik.
+
+## Rencana sesudah fase 10
 
 | Fase | Fokus | Target |
 | --- | --- | --- |
-| 10 | Kesiapan rilis pribadi | Uji beban dokumen dan gambar, kompatibilitas ekspor pada aplikasi desktop, latihan upgrade dan rollback, pemeriksaan lisensi dependensi. |
 | 11 | Poles UI | Rapikan detail visual, interaksi dan animasi Framer Motion di seluruh aplikasi. |
 | 12 | Dokumentasi Mintlify | Panduan pengguna dan operator, diagram arsitektur, instalasi hingga monitoring. |
 

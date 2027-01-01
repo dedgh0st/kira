@@ -3,6 +3,7 @@
 !components/
 !lib/
 !scripts/
+scripts/*-check.mjs
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
