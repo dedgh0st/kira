@@ -18,6 +18,11 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.5",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-table": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "ae-cvss-calculator": "^1.0.12",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

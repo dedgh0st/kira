@@ -78,6 +78,7 @@ export function records(): RecordData[] {
 export function save(doc: Report, version: number, archived: boolean) {
   const sql = db();
   const owns = sql.prepare("SELECT 1 FROM pictures WHERE report=? AND id=?");
+  if (doc.logo && !owns.get(doc.id, doc.logo)) return false;
   if (doc.findings.some((f) => f.pictures.some((p) => !owns.get(doc.id, p.id)))) return false;
   const json = JSON.stringify(doc);
   if (version === 0)

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import {
+  Palette,
   BookOpen,
   ArrowLeft,
   ArrowUp,
@@ -34,10 +35,16 @@ import {
   distribution,
   details,
   sections,
+  plan,
+  sectionNames,
+  type SectionKey,
+  findingLabel,
 } from "@/lib/model";
 import { send, imageURL, message, download } from "@/lib/client";
 import { decode } from "@/lib/paint";
 import Library from "./library";
+import Design from "./design";
+import { Rich, Formatted } from "./rich";
 import Studio from "./studio";
 
 function move<T>(list: T[], index: number, delta: number) {
@@ -107,19 +114,28 @@ export default function Editor({
   back: () => Promise<void>;
 }) {
   const { doc: d, update, status, version, flush, number } = useDraft(record);
-  const [id, focus] = useState(d.mode === "Bounty" ? d.findings[0]?.id : "");
+  const [design, designing] = useState(false);
+  function focus(key: string) {
+    designing(false);
+    view(false);
+    select(key);
+    window.scrollTo(0, 0);
+  }
+  const [id, select] = useState(d.mode === "Bounty" ? d.findings[0]?.id : "");
   const [review, show] = useState(false),
     [ack, confirmReview] = useState(false),
     [busy, working] = useState(false),
     [warning, notify] = useState("");
   const [finals, freeze] = useState(record.finals),
     [preview, view] = useState(false);
-  const [edit, studio] = useState<{ img: ImageBitmap; old?: Evidence }>();
+  const [edit, studio] = useState<{ img: ImageBitmap; old?: Evidence; logo?: boolean }>();
   const picker = useRef<HTMLInputElement>(null);
   const [library, browse] = useState(false);
   const f = d.findings.find((item) => item.id === id),
     index = d.findings.findIndex((item) => item.id === id);
   const bounty = d.mode === "Bounty";
+  const before = preview ? sections(d, "before") : [],
+    after = preview ? sections(d, "after") : [];
   const valid = check(d),
     cvss = f && score(f.vector);
   function patch(fields: Partial<Report>) {
@@ -142,7 +158,7 @@ export default function Editor({
     insert(newFinding());
   }
   function reportField(
-    key: keyof Omit<Report, "findings" | "id" | "mode">,
+    key: "title" | "author" | "client" | "period",
     label: string,
     rows?: number,
   ) {
@@ -153,15 +169,21 @@ export default function Editor({
     label: string,
     rows?: number,
   ) {
+    if (key !== "title" && key !== "asset" && key !== "priority" && key !== "vector")
+      return (
+        f && (
+          <Rich key={f.id + key} name={label} value={f[key]} update={(v) => change({ [key]: v })} />
+        )
+      );
     return (
       f && <Field name={label} value={f[key]} update={(v) => change({ [key]: v })} rows={rows} />
     );
   }
-  async function load(file: Blob, old?: Evidence) {
+  async function load(file: Blob, old?: Evidence, logo = false) {
     try {
       notify("");
       const img = await decode(file);
-      studio({ img, old });
+      studio({ img, old, logo });
     } catch (e) {
       notify(message(e));
     }
@@ -171,6 +193,13 @@ export default function Editor({
     studio(undefined);
   }
   async function apply(blob: Blob, pixelated: boolean) {
+    if (edit?.logo) {
+      const res = await send("image&id=" + d.id, blob);
+      patch({ logo: (await res.json()).id });
+      await flush();
+      close();
+      return;
+    }
     if (!f || !edit) throw Error("Choose a finding first");
     if (!edit.old && f.pictures.length >= 40) throw Error("A finding can contain up to 40 images.");
     const res = await send("image&id=" + d.id, blob);
@@ -224,8 +253,8 @@ export default function Editor({
   return (
     <main
       className="shell"
-      onPaste={(e) => {
-        if (!f || edit || review || library || busy) return;
+      onPasteCapture={(e) => {
+        if (preview || !f || edit || review || library || busy) return;
         const file = e.clipboardData.files[0];
         if (file) {
           e.preventDefault();
@@ -235,7 +264,7 @@ export default function Editor({
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        if (f && !edit && !review && !library && !busy && e.dataTransfer.files[0])
+        if (!preview && f && !edit && !review && !library && !busy && e.dataTransfer.files[0])
           load(e.dataTransfer.files[0]);
       }}
     >
@@ -246,9 +275,20 @@ export default function Editor({
           All reports
         </button>
         <small className="eyebrow">Report</small>
-        <button type="button" aria-pressed={!f} onClick={() => focus("")}>
+        <button type="button" aria-pressed={!f && !design} onClick={() => focus("")}>
           <FileText />
           Overview
+        </button>
+        <button
+          type="button"
+          aria-pressed={design}
+          onClick={() => {
+            focus("");
+            designing(true);
+          }}
+        >
+          <Palette />
+          Report design
         </button>
         <div className="row spread">
           <small className="eyebrow">Findings · {d.findings.length}</small>
@@ -327,21 +367,55 @@ export default function Editor({
           </p>
         )}
         {preview ? (
-          <article className="paper">
-            <small className="eyebrow">
-              {d.brand} · {d.classification} · {d.mode} · {final ? "Final" : "Draft"}
-            </small>
-            <h1 style={{ color: d.accent }}>{d.title}</h1>
-            <p>{distribution(d)}</p>
-            <p>
-              {d.client} · {d.author}
-            </p>
-            {sections(d).map(([k, v]) => (
-              <div key={k}>
+          <article className="paper" style={{ "--accent": d.accent } as React.CSSProperties}>
+            <header
+              style={{
+                textAlign: d.cover === "Classic" ? "center" : "left",
+                borderTop: d.cover === "Signature" ? "10px solid " + d.accent : undefined,
+                paddingBlock: d.cover === "Compact" ? 0 : 36,
+              }}
+            >
+              {d.logo && (
+                <img
+                  alt="Logo"
+                  style={{
+                    display: "block",
+                    margin: d.cover === "Classic" ? "0 auto 20px" : "0 0 20px",
+                    maxHeight: 60,
+                    maxWidth: 150,
+                  }}
+                  src={imageURL(d.logo)}
+                />
+              )}
+
+              <small className="eyebrow">
+                {d.brand} · {d.classification} · {d.mode} · {final ? "Final" : "Draft"}
+              </small>
+              <h1 style={{ color: d.accent }}>{d.title}</h1>
+              <p>{distribution(d)}</p>
+              <p>
+                {d.client} · {d.author}
+              </p>
+            </header>
+            {d.contents && (
+              <div className="panel stack">
+                <strong>Contents</strong>
+                {[...before.map((x) => x[0]), findingLabel(d), ...after.map((x) => x[0])].map(
+                  (title, i) => (
+                    <a key={title + i} href={"#section-" + i}>
+                      {i + 1}. {title}
+                    </a>
+                  ),
+                )}
+              </div>
+            )}
+            {before.map(([k, v], i) => (
+              <div id={"section-" + i} key={k + i}>
                 <h2>{k}</h2>
-                <p>{v}</p>
+                <Formatted value={v} />
               </div>
             ))}
+            <h2 id={"section-" + before.length}>{findingLabel(d)}</h2>
             {d.findings.map((item, i) => (
               <section key={item.id}>
                 <h2>
@@ -350,7 +424,7 @@ export default function Editor({
                 {details(item).map(([k, v], j) => (
                   <div key={k + j}>
                     <strong>{k}</strong>
-                    <p>{v}</p>
+                    <Formatted value={v} />
                   </div>
                 ))}
                 {item.pictures.map((p) => (
@@ -361,10 +435,18 @@ export default function Editor({
                 ))}
               </section>
             ))}
+            {after.map(([k, v], i) => (
+              <div id={"section-" + (before.length + 1 + i)} key={k + i}>
+                <h2>{k}</h2>
+                <Formatted value={v} />
+              </div>
+            ))}
           </article>
         ) : (
           <fieldset disabled={busy || !!edit} className="desk editor stack">
-            {!f ? (
+            {design ? (
+              <Design d={d} patch={patch} logo={(file) => load(file, undefined, true)} />
+            ) : !f ? (
               <>
                 <div>
                   <small className="eyebrow">{d.mode} report</small>
@@ -376,34 +458,31 @@ export default function Editor({
                     {reportField("client", bounty ? "Program (optional)" : "Client name")}
                     {reportField("author", "Author")}
                   </div>
-                  {reportField("summary", bounty ? "Summary" : "Executive summary", 4)}
-                  {!bounty && (
-                    <>
-                      <details>
-                        <summary>Document branding</summary>
-                        <div className="stack mt-4">
-                          {reportField("brand", "Company or studio")}
-                          {reportField("classification", "Classification")}
-                          <label className="row">
-                            Heading color
-                            <input
-                              type="color"
-                              value={d.accent}
-                              onChange={(e) => patch({ accent: e.target.value })}
-                            />
-                          </label>
-                        </div>
-                      </details>
-                      {reportField("period", "Testing period")}
-                      <div className="duo">
-                        {reportField("scope", "Scope", 3)}
-                        {reportField("exclusions", "Out of scope", 3)}
-                      </div>
-                      {reportField("method", "Methodology", 3)}
-                      {reportField("limits", "Limitations", 2)}
-                      {reportField("roadmap", "Remediation roadmap", 3)}
-                    </>
-                  )}
+                  {plan(d).map((s) => {
+                    if (s.hidden || s.key === "findings") return null;
+                    if (s.key === "period")
+                      return <div key={s.key}>{reportField("period", s.title)}</div>;
+                    const builtin = Object.hasOwn(sectionNames, s.key);
+                    const key = s.key as Exclude<SectionKey, "findings" | "period">;
+                    return (
+                      <Rich
+                        key={s.key}
+                        name={s.title}
+                        value={builtin ? d[key] : s.body}
+                        update={(body) =>
+                          patch(
+                            builtin
+                              ? { [key]: body }
+                              : {
+                                  layout: plan(d).map((x) =>
+                                    x.key === s.key ? { ...x, body } : x,
+                                  ),
+                                },
+                          )
+                        }
+                      />
+                    );
+                  })}
                 </div>
                 <div className="row spread">
                   <h2>Findings</h2>

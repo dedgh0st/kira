@@ -24,8 +24,10 @@ For development use `pnpm dev`. For Docker use `docker compose up --build -d`. C
 1. Create an example with synthetic data, or choose **New report** and select Pentest or Bug bounty.
 2. Use Overview for client details, scope, period, methodology and report branding. Add findings or insert an independent copy from the finding library. Enter a manual severity or a complete CVSS 3.1 or 4.0 base vector.
 3. In a finding, paste, drop or select a screenshot. Mark it up, then use **Redact** for sensitive areas. Inspect the entire image at actual size before selecting **Preview** and **Apply**. Give the image a caption and confirm the privacy check.
-4. Wait for **Saved** before leaving. On a revision conflict, copy your edits before reloading. Review the generated files under **Review & export**. Plain text fields preserve line breaks. The Markdown export uses relative image links inside a ZIP. Check the destination program's formatting and upload the attachments manually.
-5. A final version stores its PDF, DOCX and ZIP together. Subsequent saves create a working revision. Version numbers follow draft saves and can skip numbers. Final versions remain available in the editor. Archive hides a report from active lists.
+4. Use **Report design** for covers, logos, colors, a linked contents page and section order. Write custom sections in **Overview**. Hiding a section omits it from new exports while keeping its text in the draft. Required sections stay visible.
+5. Format report sections, findings and templates with the toolbar. External text pastes as plain text. Apply formatting inside Kira. Markdown retains structured text and tables. Cover styling and logos apply to PDF and DOCX.
+6. Wait for **Saved** before leaving. On a revision conflict, copy your edits before reloading. Review the generated files under **Review & export**. Plain text fields preserve line breaks. The Markdown export uses relative image links inside a ZIP. Check the destination program's formatting and upload the attachments manually.
+7. A final version stores its PDF, DOCX and ZIP together. Subsequent saves create a working revision. Version numbers follow draft saves and can skip numbers. Final versions remain available in the editor. Archive hides a report from active lists.
 
 ## Data handling
 
@@ -62,4 +64,4 @@ pnpm audit --prod
 
 Set `KIRA_CHROMIUM` to use an existing Chromium executable. Playwright creates a fresh temporary database and runs on loopback port 3276.
 
-See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes rich text and custom section layouts, branded logo assets, multi-report engagements, automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.
+See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes custom headers and footers, multi-report engagements, automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.

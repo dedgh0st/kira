@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { writeFileSync } from "node:fs";
 import sharp from "sharp";
 import { unzipSync } from "fflate";
 import { randomUUID } from "node:crypto";
@@ -30,7 +31,42 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   expect((await post("setup", { password, name: "Other" })).status()).toBe(403);
   await button("Create example").click();
   await button("Inactive sessions remain open").click();
+  await label("Description").click();
+  await page.keyboard.press("Control+a");
+  await page
+    .getByRole("group", { name: "Description formatting" })
+    .getByRole("button", { name: "Bold" })
+    .click();
   await screenshot("finding");
+  await button("Report design").click();
+  await screenshot("covers");
+  const logo = await sharp({
+    create: { width: 64, height: 64, channels: 3, background: "#007765" },
+  })
+    .png()
+    .toBuffer();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: logo });
+  await page.getByRole("dialog").getByRole("button", { name: "Preview", exact: true }).click();
+  await button("Apply").click();
+  await expect(page.getByAltText("Current logo")).toBeVisible();
+  await button("Add section").click();
+  await label("Section 9 title").fill("Appendix");
+  await screenshot("design");
+  await button("Overview").click();
+  await label("Appendix").click();
+  await page
+    .getByRole("group", { name: "Appendix formatting" })
+    .getByRole("button", { name: "Insert table" })
+    .click();
+  await label("Appendix").locator("th").first().click();
+  await page.keyboard.type("Review date");
+  await button("Preview").click();
+  await expect(page.locator(".paper th").first()).toContainText("Review date");
+  await expect(page.locator(".paper strong").filter({ hasText: "The portal keeps" })).toBeVisible();
+  await button("Inactive sessions remain open").click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   const draft = (await (await page.request.get("/api")).json()).records[0];
   const events: string[] = [];
   page.on("request", (r) => {
@@ -79,8 +115,8 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
     await draw("Redact", 75, 45, 60, 50);
     await draw("Rectangle", 180, 25, 80, 70);
     await draw("Arrow", 310, 70, -40, -12);
-    await page.getByTitle("Undo").click();
-    await page.getByTitle("Redo").click();
+    await page.getByRole("dialog").getByTitle("Undo").click();
+    await page.getByRole("dialog").getByTitle("Redo").click();
     await page.getByRole("dialog").getByRole("button", { name: "Preview", exact: true }).click();
     return canvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
   }
@@ -120,11 +156,20 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   const get = async (format: string) => (await page.request.get(endpoint + format)).body();
   const initial = await get("pdf");
   expect(initial.subarray(0, 4).toString()).toBe("%PDF");
-  await testInfo.attach("report.pdf", { body: initial, contentType: "application/pdf" });
+  writeFileSync(testInfo.outputPath("report.pdf"), initial);
   const doc = unzipSync(await get("docx"));
   const xml = Buffer.from(doc["word/document.xml"]).toString();
+  expect(
+    Object.keys(doc).filter((k) => k.startsWith("word/media/") && k.endsWith(".png")),
+  ).toHaveLength(2);
   expect(xml).toContain("Masked test screenshot");
   expect(xml).toContain("Remediation");
+  expect(xml).toContain("Review date");
+  expect(xml).toContain("<w:tbl>");
+  expect(xml).toContain("w:anchor=");
+  const md = Buffer.from(unzipSync(await get("zip"))["report.md"]).toString();
+  expect(md).toContain("**The portal keeps");
+  expect(md).toContain("| Review date");
   expect(Buffer.from(unzipSync(await get("zip"))["evidence/1-1.png"]).equals(bytes)).toBeTruthy();
   await page.getByTitle("Close", { exact: true }).click();
   await page.getByRole("textbox", { name: "Impact", exact: true }).fill("New revision");

@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "./ui/button";
+import { Rich } from "./rich";
 import { Modal, Field } from "./ui/common";
 import { type Finding, newFinding, template, type Template } from "@/lib/model";
 import { message, send } from "@/lib/client";
@@ -44,13 +45,13 @@ export default function Library({
             <small>
               Write reusable text only. Keep names, assets and client data out of templates.
             </small>
-            {(["title", "description", "impact", "remediation", "refs"] as const).map((key) => (
-              <Field
+            <Field name="Title" value={form.title} update={(title) => edit({ ...form, title })} />
+            {(["description", "impact", "remediation", "refs"] as const).map((key) => (
+              <Rich
                 name={key === "refs" ? "References" : key[0].toUpperCase() + key.slice(1)}
                 key={key}
                 value={form[key]}
                 update={(text) => edit({ ...form, [key]: text })}
-                rows={key === "title" ? undefined : 3}
               />
             ))}
             <div className="row">
