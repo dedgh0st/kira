@@ -36,7 +36,7 @@ try {
   const db = new DatabaseSync(tmp);
   try {
     if (
-      db.prepare("PRAGMA user_version").get().user_version !== 1 ||
+      ![1, 2].includes(db.prepare("PRAGMA user_version").get().user_version) ||
       db.prepare("PRAGMA integrity_check").get().integrity_check !== "ok" ||
       db.prepare("PRAGMA foreign_key_check").get() ||
       !db.prepare("SELECT 1 FROM owner").get()

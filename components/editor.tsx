@@ -45,6 +45,8 @@ import { decode } from "@/lib/paint";
 import Library from "./library";
 import Design from "./design";
 import { Rich, Formatted } from "./rich";
+import { FolderSelect, StatusSelect } from "./workspace-forms";
+import type { Entry } from "@/lib/workspace";
 import Studio from "./studio";
 
 function move<T>(list: T[], index: number, delta: number) {
@@ -109,8 +111,14 @@ const formats = ["pdf", "docx", "zip"] as const;
 export default function Editor({
   record,
   back,
+  entries,
+  initialFinding,
+  commands,
 }: {
   record: RecordData;
+  entries: Entry[];
+  initialFinding?: string;
+  commands: () => Promise<void>;
   back: () => Promise<void>;
 }) {
   const { doc: d, update, status, version, flush, number } = useDraft(record);
@@ -121,7 +129,7 @@ export default function Editor({
     select(key);
     window.scrollTo(0, 0);
   }
-  const [id, select] = useState(d.mode === "Bounty" ? d.findings[0]?.id : "");
+  const [id, select] = useState(initialFinding ?? (d.mode === "Bounty" ? d.findings[0]?.id : ""));
   const [review, show] = useState(false),
     [ack, confirmReview] = useState(false),
     [busy, working] = useState(false),
@@ -249,6 +257,21 @@ export default function Editor({
       else await download(res);
     });
   }
+  useEffect(() => {
+    function hotkey(e: KeyboardEvent) {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "k" &&
+        !busy &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault();
+        run(commands);
+      }
+    }
+    window.addEventListener("keydown", hotkey);
+    return () => window.removeEventListener("keydown", hotkey);
+  });
   const final = finals.includes(version) && status === "Saved";
   return (
     <main
@@ -454,6 +477,14 @@ export default function Editor({
                 </div>
                 <div className="panel stack">
                   {reportField("title", "Report title")}
+                  <FolderSelect
+                    entries={entries}
+                    value={d.folderId}
+                    update={(id) => patch({ folderId: id || undefined })}
+                  />
+                  {entries.length > 0 && (
+                    <small>Filing a report keeps its client name and scope unchanged.</small>
+                  )}
                   <div className="duo">
                     {reportField("client", bounty ? "Program (optional)" : "Client name")}
                     {reportField("author", "Author")}
@@ -543,6 +574,14 @@ export default function Editor({
                 </div>
                 <div className="panel stack">
                   {field("title", "Finding title")}
+                  <label htmlFor="tracking-status">
+                    Tracking status
+                    <StatusSelect
+                      id="tracking-status"
+                      finding={f}
+                      update={(status) => change({ status })}
+                    />
+                  </label>
                   {field("asset", "Affected assets or endpoints", 2)}
                   <div className="duo">
                     <label>
@@ -669,7 +708,12 @@ export default function Editor({
                 </div>
                 <div className="panel stack">
                   <div className="row spread">
-                    <h2>Retest history</h2>
+                    <div>
+                      <h2>Retest history</h2>
+                      <small>
+                        Record each check here. Set the current tracking status separately.
+                      </small>
+                    </div>
                     <Button
                       variant="outline"
                       onClick={() =>

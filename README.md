@@ -19,6 +19,15 @@ Open [the local workspace](http://127.0.0.1:3000) on the host. The first visitor
 
 For development use `pnpm dev`. For Docker use `docker compose up --build -d`. Compose publishes only on loopback and stores the database in the `reports` volume mounted at `/data`. Native runs store data in `data/kira.sqlite` or a private directory specified by `KIRA_DATA`. Run one instance per data directory. Never point it at a public directory. Keep the installation local. Remote access would need a separate security review and HTTPS.
 
+## Organize the workspace
+
+- **Dashboard** shows active engagements, recent reports and the severity mix of Open and Retest findings. Archived reports are excluded. Click a metric to open the corresponding list.
+- **Clients**, **Projects** and **Engagements** are optional. Create a project inside a client and an engagement inside either one, or start standalone. Add multiple reports from the same engagement. Parent pages include reports from their descendants. Move a report using **Overview → File under**. Move linked items and restore and move any archived reports before deleting their parent.
+- A new report suggests its client's name. The name in an existing report is independent of its workspace location. Internal notes and engagement assets are searchable locally and stay out of exports. Copy only the intended scope into the report.
+- **Findings** filters by severity and tracking status. Changing the status creates a report revision. The status appears in new exports. Open, Retest, Fixed and Accepted Risk are manual decisions separate from individual retest results. Review older findings after upgrading. They start as Open.
+- **Quick search** opens with Cmd+K or Ctrl+K. Use the arrow keys and Enter to open an active report, finding or directory item, or jump to a workspace page. Search runs in the browser. The editor saves pending changes before opening search.
+- **Library** manages reusable finding text and offers three built-in report layouts. Retest starts a new assessment with verification sections. **Settings** changes the author name and branding defaults for future reports.
+
 ## First report
 
 1. Create an example with synthetic data, or choose **New report** and select Pentest or Bug bounty.
@@ -37,6 +46,8 @@ For development use `pnpm dev`. For Docker use `docker compose up --build -d`. C
 - Protect the host, storage volume, clipboard and exports. The database and downloaded reports are plaintext. Use encrypted storage and a secure delivery channel. Quality checks do not detect every secret. Use synthetic evidence until you have validated the workflow for your environment.
 
 ## Backup and restore
+
+Before upgrading, make an encrypted backup using the previous version. The first database connection adds directory and preference tables in a transaction and upgrades the schema from version 1 to 2. Existing report documents and final files are preserved. The updated restore script accepts either version. For rollback, stop the service and restore the pre-upgrade backup into a fresh directory using the previous release. Keep the upgraded volume separate so newer revisions remain recoverable.
 
 The storage utility creates a consistent SQLite snapshot and removes active sessions from the snapshot. It streams plaintext through the pipe. Use GnuPG on the host and protect its passphrase separately. Keep backups outside the repository. Temporary staging files are created under the data directory.
 
@@ -64,4 +75,4 @@ pnpm audit --prod
 
 Set `KIRA_CHROMIUM` to use an existing Chromium executable. Playwright creates a fresh temporary database and runs on loopback port 3276.
 
-See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes custom headers and footers, multi-report engagements, automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.
+See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes custom headers and footers, user-defined report templates, automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.

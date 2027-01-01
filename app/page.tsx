@@ -1,25 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import {
-  Archive,
-  ArrowRight,
-  ArrowUpRight,
-  Bug,
-  FileText,
-  FolderClosed,
-  LockKeyhole,
-  LogOut,
-  Plus,
-  Search,
-  ShieldCheck,
-  ArchiveRestore,
-  BookOpen,
-  LayoutGrid,
-} from "lucide-react";
-import { Brand, Field, Modal } from "@/components/ui/common";
+import { ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
+import { Brand } from "@/components/ui/common";
+import Workspace from "@/components/workspace";
+import type { State } from "@/lib/model";
 import { Button } from "@/components/ui/button";
-import Editor from "@/components/editor";
-import { create, newFinding, type State, type Report, type RecordData } from "@/lib/model";
+
 import { send, loadState, message } from "@/lib/client";
 
 function Illustration() {
@@ -162,80 +148,8 @@ function Auth({ setup, refresh }: { setup: boolean; refresh: () => Promise<void>
     </main>
   );
 }
-function NewReport({
-  owner,
-  open,
-  close,
-}: {
-  owner: string;
-  open: (doc: Report) => Promise<void>;
-  close: () => void;
-}) {
-  const [mode, set] = useState<Report["mode"]>("Pentest"),
-    [title, name] = useState(""),
-    [client, company] = useState(""),
-    [busy, working] = useState(false),
-    [error, notice] = useState("");
-  return (
-    <Modal title="New report" close={close}>
-      <form
-        className="stack"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!title.trim()) {
-            notice("Enter a report title");
-            return;
-          }
-          working(true);
-          try {
-            await open(create(mode, title.trim(), client, owner));
-          } catch (e) {
-            notice(message(e));
-            working(false);
-          }
-        }}
-      >
-        <div className="duo">
-          {(["Pentest", "Bounty"] as const).map((m) => (
-            <button
-              type="button"
-              key={m}
-              className="mode"
-              aria-pressed={m === mode}
-              onClick={() => set(m)}
-            >
-              {m === "Pentest" ? <ShieldCheck /> : <Bug />}
-              <strong>{m === "Pentest" ? m : "Bug bounty"}</strong>
-              <small>{m === "Pentest" ? "Client assessment" : "Single submission"}</small>
-            </button>
-          ))}
-        </div>
-        <Field
-          name="Report title"
-          value={title}
-          update={name}
-          placeholder="e.g. Web application assessment"
-        />
-        <Field
-          name={mode === "Pentest" ? "Client" : "Program (optional)"}
-          value={client}
-          update={company}
-        />
-        {error && <p role="alert">{error}</p>}
-        <Button disabled={busy} type="submit" className="h-10">
-          Create report
-          <ArrowRight />
-        </Button>
-      </form>
-    </Modal>
-  );
-}
 export default function Home() {
   const [state, set] = useState<State>(),
-    [active, choose] = useState(""),
-    [modal, show] = useState(false),
-    [query, search] = useState(""),
-    [filter, tab] = useState("All reports"),
     [error, notice] = useState("");
   async function refresh() {
     set(await loadState());
@@ -254,192 +168,14 @@ export default function Home() {
       </main>
     );
   if (!state.owner) return <Auth setup={state.setup} refresh={refresh} />;
-  const owner = state.owner,
-    all = state.records || [],
-    record = all.find((r) => r.doc.id === active);
-  const visible = all.filter((r) =>
-    filter === "Archive"
-      ? r.archived
-      : !r.archived && (filter === "All reports" || r.doc.mode === filter),
-  );
-  const list = visible.filter(({ doc }) =>
-    (doc.title + " " + doc.client).toLowerCase().includes(query.toLowerCase()),
-  );
-  async function open(doc: Report) {
-    await send("save", { doc, version: 0 });
-    await refresh();
-    choose(doc.id);
-    show(false);
-  }
-  async function archive(r: RecordData) {
-    try {
-      await send("save", { ...r, archived: !r.archived });
-      await refresh();
-    } catch (e) {
-      notice(message(e));
-    }
-  }
-  function sample() {
-    const d = create("Pentest", "Customer portal assessment", "Orbit Labs", owner);
-    d.scope = "portal.example.test";
-    d.summary = "A review of the customer portal identified a gap in the session policy.";
-    d.findings = [
-      {
-        ...newFinding(),
-        title: "Inactive sessions remain open",
-        asset: d.scope,
-        severity: "Medium",
-        description: "The portal keeps an idle session active beyond the agreed timeout.",
-        impact: "An unattended device may retain access to customer details.",
-        remediation: "Apply the agreed inactivity timeout on the server.",
-      },
-    ];
-    open(d).catch((e) => notice(message(e)));
-  }
-  if (record)
-    return (
-      <Editor
-        key={record.doc.id}
-        record={record}
-        back={async () => {
-          await refresh();
-          choose("");
-        }}
-      />
-    );
+  if (!state.preferences) return <main className="empty">Reload to update the workspace.</main>;
   return (
-    <main className="shell">
-      <aside className="rail">
-        <Brand />
-        <small className="eyebrow">Workspace</small>
-        {(
-          [
-            ["All reports", LayoutGrid],
-            ["Pentest", ShieldCheck],
-            ["Bounty", Bug],
-            ["Archive", Archive],
-          ] as const
-        ).map(([name, Icon]) => (
-          <button
-            type="button"
-            key={name}
-            aria-pressed={filter === name}
-            onClick={() => {
-              tab(name);
-              search("");
-            }}
-          >
-            <Icon />
-            {name === "Bounty" ? "Bug bounty" : name}
-          </button>
-        ))}
-        <div className="grow" />
-        <div className="profile row">
-          <span className="avatar">{owner[0].toUpperCase()}</span>
-          <strong className="truncate">{owner}</strong>
-          <span className="grow" />
-          <button
-            type="button"
-            title="Sign out"
-            onClick={async () => {
-              await send("logout", {});
-              location.reload();
-            }}
-          >
-            <LogOut />
-          </button>
-        </div>
-      </aside>
-      <section className="home">
-        <header className="row spread">
-          <span className="row">
-            <FolderClosed />
-            Workspace <span className="slash">/</span> {filter}
-          </span>
-          <span className="row tiny">
-            <i />
-            Self-hosted
-          </span>
-        </header>
-        <div className="desk">
-          <div className="row spread">
-            <h1>
-              {filter === "Bounty" ? "Bug bounty" : filter} <sup>{visible.length}</sup>
-            </h1>
-            <Button size="lg" onClick={() => show(true)}>
-              <Plus />
-              New report
-            </Button>
-          </div>
-          <div className="search">
-            <Search />
-            <input
-              aria-label="Search reports"
-              placeholder="Search reports or clients"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          </div>
-          {error && <p role="alert">{error}</p>}
-          {!list.length ? (
-            <div className="empty">
-              {!all.length ? (
-                <>
-                  <Illustration />
-                  <h2>Start your first report</h2>
-                  <p>Bring your findings, evidence and recommendations together.</p>
-                  <div className="row wrap">
-                    <Button size="lg" onClick={() => show(true)}>
-                      <Plus />
-                      New report
-                    </Button>
-                    <Button size="lg" variant="outline" onClick={sample}>
-                      <BookOpen />
-                      Create example
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <FileText />
-                  <h2>No reports here</h2>
-                  <p>Try another view or search term.</p>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="reports">
-              {list.map((r) => (
-                <div className="report row" key={r.doc.id}>
-                  <button type="button" disabled={r.archived} onClick={() => choose(r.doc.id)}>
-                    <span className="stamp">
-                      {r.doc.mode === "Pentest" ? <ShieldCheck /> : <Bug />}
-                    </span>
-                    <span className="truncate">
-                      <strong>{r.doc.title || "Untitled"}</strong>
-                      <small>
-                        {r.doc.client || r.doc.mode} · {r.doc.findings.length} findings
-                      </small>
-                    </span>
-                    <span className="grow" />
-                    <span className="pill">{r.finals.includes(r.version) ? "Final" : "Draft"}</span>
-                    <small>{new Date(r.changed).toLocaleDateString()}</small>
-                    <ArrowUpRight />
-                  </button>
-                  <Button
-                    variant="ghost"
-                    title={r.archived ? "Restore" : "Archive"}
-                    onClick={() => archive(r)}
-                  >
-                    {r.archived ? <ArchiveRestore /> : <Archive />}
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-      {modal && <NewReport owner={owner} close={() => show(false)} open={open} />}
-    </main>
+    <Workspace
+      records={state.records ?? []}
+      entries={state.entries ?? []}
+      prefs={state.preferences}
+      refresh={refresh}
+      illustration={<Illustration />}
+    />
   );
 }

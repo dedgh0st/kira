@@ -11,7 +11,7 @@ export default function Library({
   insert,
   close,
 }: {
-  insert: (f: Finding) => void;
+  insert?: (f: Finding) => void;
   close: () => void;
 }) {
   const [list, set] = useState<Template[]>([]);
@@ -65,15 +65,17 @@ export default function Library({
           </form>
         ) : (
           <>
-            <p>Insert a copy as a new finding. Existing reports keep their own text.</p>
+            <p>Manage reusable findings here. Existing reports keep their own text.</p>
             {list.map((item) => (
               <div key={item.id} className="row wrap">
                 <strong className="grow">{item.title}</strong>
-                <Button
-                  onClick={() => insert({ ...newFinding(), ...item, id: crypto.randomUUID() })}
-                >
-                  Insert
-                </Button>
+                {insert && (
+                  <Button
+                    onClick={() => insert({ ...newFinding(), ...item, id: crypto.randomUUID() })}
+                  >
+                    Insert
+                  </Button>
+                )}
                 <Button variant="outline" onClick={() => edit(item)}>
                   Edit
                 </Button>

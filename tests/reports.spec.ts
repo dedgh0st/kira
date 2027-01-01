@@ -1,3 +1,4 @@
+import { workspaceFlow } from "./workspace-flow";
 import { test, expect } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import sharp from "sharp";
@@ -176,8 +177,10 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   expect(initial.equals(await get("pdf"))).toBeTruthy();
   await button("All reports").click();
+  await workspaceFlow(page, testInfo);
   await page.getByTitle("Sign out").click();
   await expect(button("Sign in")).toBeVisible();
+  expect(await (await page.request.get("/api")).json()).toEqual({ setup: false });
   expect((await page.request.get(endpoint + "pdf")).status()).toBe(401);
   await label("Password").fill(password);
   await button("Sign in").click();

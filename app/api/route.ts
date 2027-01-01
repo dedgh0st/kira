@@ -2,7 +2,19 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { z } from "zod";
-import { db, digest, login, owner, records, save, storePicture } from "@/lib/store";
+import { entrySchema, preferences } from "@/lib/workspace";
+import {
+  workspace,
+  editEntry,
+  updatePreferences,
+  db,
+  digest,
+  login,
+  owner,
+  records,
+  save,
+  storePicture,
+} from "@/lib/store";
 import { schema, check, template } from "@/lib/model";
 import { render } from "@/lib/exports";
 
@@ -36,7 +48,7 @@ export function GET(r: NextRequest) {
   const signed = authorized(r);
   if (!action)
     return json(
-      signed ? { setup: false, owner: owner()?.name, records: records() } : { setup: !owner() },
+      signed ? { setup: false, ...workspace(), records: records() } : { setup: !owner() },
     );
   if (!signed) return fail("Sign in required", 401);
   const id = q.get("id") || "";
@@ -122,6 +134,14 @@ export async function POST(r: NextRequest) {
       return json(storePicture(id, data, out.width, out.height));
     }
     const input = JSON.parse((await limited(r, 4 * 1024 * 1024)).toString());
+    if (action === "directory" || action === "remove-entry") {
+      const error = editEntry(entrySchema.parse(input), action === "remove-entry");
+      return error ? fail(error, 409) : json({ ok: true });
+    }
+    if (action === "preferences") {
+      updatePreferences(preferences.parse(input));
+      return json({ ok: true });
+    }
     if (action === "library" || action === "template" || action === "remove-template") {
       if (action === "template") {
         const item = template.parse(input);
@@ -146,7 +166,7 @@ export async function POST(r: NextRequest) {
       const doc = schema.parse(input.doc);
       if (!save(doc, version, input.archived === true))
         return fail(
-          "A newer draft exists or an image is missing. Copy your edits before reloading.",
+          "A newer draft exists or an image or workspace item is missing. Copy your edits before reloading.",
           409,
         );
       return json({ version: version + 1 });

@@ -1,8 +1,9 @@
+import { canParent, entrySchema, preferences, type Entry, type Preferences } from "./workspace.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
-import { schema, type RecordData, type Report } from "./model";
+import { schema, type RecordData, type Report } from "./model.ts";
 
 let database: DatabaseSync | undefined;
 export function db() {
@@ -10,17 +11,23 @@ export function db() {
   const dir = path.resolve(/* turbopackIgnore: true */ process.env.KIRA_DATA || "data");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const sql = new DatabaseSync(path.join(dir, "kira.sqlite"));
+  if (Number(sql.prepare("PRAGMA user_version").get()?.user_version) > 2)
+    throw Error("Update Kira before opening this workspace");
   sql.exec(`
  PRAGMA busy_timeout=5000;
  PRAGMA foreign_keys=ON;
  PRAGMA secure_delete=ON;
+ BEGIN IMMEDIATE;
  CREATE TABLE IF NOT EXISTS owner(singleton INTEGER PRIMARY KEY CHECK(singleton=1),name TEXT,salt TEXT,secret BLOB,attempts INTEGER DEFAULT 0,until_ms INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,expires INTEGER);
  CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,doc TEXT,version INTEGER,changed INTEGER,archived INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS snapshots(report TEXT REFERENCES reports(id),version INTEGER,doc TEXT,pdf BLOB,docx BLOB,zip BLOB,PRIMARY KEY(report,version));
  CREATE TABLE IF NOT EXISTS pictures(id TEXT PRIMARY KEY,report TEXT REFERENCES reports(id),digest TEXT,w INTEGER,h INTEGER,bytes BLOB,UNIQUE(report,digest));
  CREATE TABLE IF NOT EXISTS templates(id TEXT PRIMARY KEY,body TEXT NOT NULL);
- PRAGMA user_version=1;
+ CREATE TABLE IF NOT EXISTS directory(id TEXT PRIMARY KEY,kind TEXT NOT NULL,name TEXT NOT NULL,parentId TEXT REFERENCES directory(id),notes TEXT NOT NULL,phase TEXT NOT NULL,assets TEXT NOT NULL,version INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS preferences(singleton INTEGER PRIMARY KEY CHECK(singleton=1),brand TEXT,accent TEXT,classification TEXT);
+ PRAGMA user_version=2;
+ COMMIT;
  `);
   database = sql;
   return sql;
@@ -76,7 +83,12 @@ export function records(): RecordData[] {
     }));
 }
 export function save(doc: Report, version: number, archived: boolean) {
+  return atomic(() => saveDraft(doc, version, archived));
+}
+function saveDraft(doc: Report, version: number, archived: boolean) {
   const sql = db();
+  if (doc.folderId && !sql.prepare("SELECT 1 FROM directory WHERE id=?").get(doc.folderId))
+    return false;
   const owns = sql.prepare("SELECT 1 FROM pictures WHERE report=? AND id=?");
   if (doc.logo && !owns.get(doc.id, doc.logo)) return false;
   if (doc.findings.some((f) => f.pictures.some((p) => !owns.get(doc.id, p.id)))) return false;
@@ -98,4 +110,79 @@ export function storePicture(report: string, data: Buffer, w: number, h: number)
     .prepare("INSERT OR IGNORE INTO pictures VALUES(?,?,?,?,?,?)")
     .run(randomUUID(), report, hash, w, h, data);
   return sql.prepare("SELECT id FROM pictures WHERE report=? AND digest=?").get(report, hash);
+}
+
+export function workspace() {
+  const entries = db()
+    .prepare("SELECT * FROM directory ORDER BY name COLLATE NOCASE")
+    .all()
+    .map((x) => entrySchema.parse(x));
+  const name = owner()?.name;
+  const defaults = db().prepare("SELECT * FROM preferences").get();
+  return {
+    owner: name,
+    entries,
+    preferences: preferences.parse({
+      name,
+      brand: "Kira",
+      classification: "Confidential",
+      accent: "#007765",
+      ...defaults,
+    }),
+  };
+}
+function atomic<T>(task: () => T) {
+  const sql = db();
+  sql.exec("BEGIN IMMEDIATE");
+  try {
+    const result = task();
+    sql.exec("COMMIT");
+    return result;
+  } catch (error) {
+    sql.exec("ROLLBACK");
+    throw error;
+  }
+}
+export function updatePreferences(p: Preferences) {
+  atomic(() => {
+    db().prepare("UPDATE owner SET name=? WHERE singleton=1").run(p.name);
+    db()
+      .prepare("INSERT OR REPLACE INTO preferences VALUES(1,?,?,?)")
+      .run(p.brand, p.accent, p.classification);
+  });
+}
+export function editEntry(item: Entry, remove: boolean) {
+  return atomic(() => {
+    const sql = db();
+    const { id, kind, name, parentId, version, notes, phase, assets } = item;
+    const current = sql.prepare("SELECT kind,version,parentId FROM directory WHERE id=?").get(id);
+    if (current ? current.kind !== kind || current.version !== version : version !== 0 || remove)
+      return "This item changed. Refresh and try again.";
+    if (current && (remove || parentId !== current.parentId)) {
+      if (
+        sql.prepare("SELECT 1 FROM directory WHERE parentId=?").get(id) ||
+        sql.prepare("SELECT 1 FROM reports WHERE json_extract(doc,'$.folderId')=?").get(id)
+      )
+        return "Move linked items and reports (including archived reports) first.";
+    }
+    if (remove) {
+      sql.prepare("DELETE FROM directory WHERE id=?").run(id);
+      return;
+    }
+    if (parentId) {
+      const parent = sql.prepare("SELECT * FROM directory WHERE id=?").get(parentId);
+      if (!parent || !canParent(entrySchema.parse(parent).kind, kind))
+        return "Choose a valid parent.";
+    }
+    if (current)
+      sql
+        .prepare(
+          "UPDATE directory SET name=?,parentId=?,notes=?,phase=?,assets=?,version=version+1 WHERE id=?",
+        )
+        .run(name, parentId, notes, phase, assets, id);
+    else
+      sql
+        .prepare("INSERT INTO directory VALUES(?,?,?,?,?,?,?,1)")
+        .run(id, kind, name, parentId, notes, phase, assets);
+  });
 }

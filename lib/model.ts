@@ -12,7 +12,9 @@ export const evidence = z.object({
   reviewed: z.boolean(),
 });
 export type Evidence = z.infer<typeof evidence>;
+export const statuses = ["Open", "Retest", "Fixed", "Accepted Risk"] as const;
 export const finding = z.object({
+  status: z.enum(statuses).default("Open"),
   id: z.uuid(),
   title: text,
   asset: text,
@@ -83,6 +85,7 @@ export const schema = z
     mode: z.enum(["Pentest", "Bounty"]),
     title: text,
     client: text,
+    folderId: z.uuid().optional(),
     author: text,
     brand: z.string().max(60).default("Kira"),
     accent: z
@@ -130,7 +133,13 @@ export type RecordData = {
   finals: number[];
   archived: boolean;
 };
-export type State = { setup: boolean; owner?: string; records?: RecordData[] };
+export type State = {
+  setup: boolean;
+  owner?: string;
+  records?: RecordData[];
+  entries?: import("./workspace").Entry[];
+  preferences?: import("./workspace").Preferences;
+};
 export const newFinding = () => finding.parse({ id: crypto.randomUUID() });
 export function create(mode: Report["mode"], title: string, client: string, author: string) {
   return schema.parse({
@@ -278,6 +287,7 @@ export function details(f: Finding) {
   const pairs: [string, Body][] = [
     ["Affected asset", f.asset],
     ["Severity", rating(f)],
+    ["Status", f.status],
     ["CVSS base vector", f.vector],
     ["Business priority", f.priority],
     ["Description", f.description],
