@@ -235,7 +235,18 @@ export function Tracker({
     ({ record: { doc }, f, level: severity }) =>
       (!status || f.status === status) &&
       (!level || level === severity) &&
-      matches(query, f.title, f.asset, doc.title, doc.client, locationName(entries, doc.folderId)),
+      matches(
+        query,
+        f.title,
+        f.asset,
+        ...f.extraAssets,
+        f.code,
+        f.cwe && "CWE-" + f.cwe,
+        f.owasp,
+        doc.title,
+        doc.client,
+        locationName(entries, doc.folderId),
+      ),
   );
   return (
     <>
@@ -273,7 +284,8 @@ export function Tracker({
                   <span className="min-w-0">
                     <strong className="block truncate">{f.title || "Untitled"}</strong>
                     <small className="truncate">
-                      {doc.title} · {f.asset || doc.client || doc.mode}
+                      {f.code && f.code + " · "}
+                      {doc.title} · {f.asset || f.extraAssets[0] || doc.client || doc.mode}
                     </small>
                   </span>
                 </button>

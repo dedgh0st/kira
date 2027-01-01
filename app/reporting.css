@@ -1,0 +1,241 @@
+.id-control {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+.id-control label {
+  flex: 1;
+}
+.id-control button {
+  height: 43px;
+}
+.score-box,
+.selected-cwe {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  background: #f6faf9;
+}
+.score-box input {
+  font-family: monospace;
+}
+.selected-cwe {
+  overflow-wrap: anywhere;
+}
+.cwe-options {
+  max-height: 235px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  padding: 5px;
+  box-shadow: 0 6px 18px #1724220a;
+}
+.cwe-options button {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  text-align: left;
+  font-size: 13px;
+  padding: 9px;
+}
+.cwe-options button strong {
+  min-width: 80px;
+  color: var(--green);
+}
+.cwe-options button[data-highlight="true"],
+.cwe-options button:hover {
+  background: #e9f6f1;
+}
+.categorization {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.categorization h2 {
+  font-size: 17px;
+}
+dialog:has(.calculator),
+dialog:has(.submission) {
+  width: min(725px, 94vw);
+}
+.metrics-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-height: 48vh;
+  overflow: auto;
+}
+.metrics-list fieldset {
+  min-width: 0;
+}
+.metrics-list legend {
+  font-weight: 570;
+  font-size: 13px;
+  margin-bottom: 7px;
+}
+.metrics-list legend small {
+  font-weight: 400;
+}
+.metrics-list .row {
+  gap: 5px;
+}
+.metrics-list button {
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: #48605b;
+}
+.metrics-list button[aria-pressed="true"] {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+}
+.metrics-list button:hover {
+  border-color: var(--green);
+}
+.calculator code {
+  border-radius: 7px;
+  background: #edf4f2;
+  padding: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.submission article,
+.submission pre {
+  max-height: 48vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.submission article h1 {
+  font-size: 24px;
+}
+.submission article h2 {
+  margin-top: 20px;
+}
+.submission article h3,
+.paper h3 {
+  font-weight: 600;
+  margin: 15px 0 8px;
+}
+.submission .formatted {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.cover-choice span.sample-cover,
+.sheet-cover {
+  background: #f0f6f6;
+  color: #163649;
+  border-top: 5px solid #007765;
+}
+.cover-choice span.sample-cover.Midnight,
+.sheet-cover.Midnight {
+  background: #10243a;
+  color: white;
+  border-color: #71dfce;
+}
+.cover-choice span.sample-cover.Minimal,
+.sheet-cover.Minimal {
+  background: white;
+  color: #172526;
+  border-color: #293238;
+  border-width: 1px 0 0;
+}
+.cover-choice span.sample-cover {
+  padding-top: 20px;
+}
+.sheet-cover {
+  padding: 6%;
+  border-top-color: var(--accent);
+}
+.sheet-cover .sheet-title {
+  margin: 10% 0;
+}
+.sheet-cover h1 {
+  color: var(--accent);
+}
+.sheet-cover.Midnight h1 {
+  color: white;
+}
+.sheet-cover.Midnight small {
+  color: #89e6db;
+}
+.sheet-cover .eyebrow {
+  color: var(--accent);
+}
+.sheet-cover.Compact .sheet-title {
+  margin: 4% 0;
+}
+.sheet-cover.Classic {
+  text-align: center;
+}
+.sheet-cover img {
+  max-height: 65px;
+  max-width: 145px;
+  margin-bottom: 20px;
+}
+.sheet-cover.Classic img {
+  margin-inline: auto;
+}
+.page-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 15px 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+.page-meta span {
+  font-weight: 650;
+  letter-spacing: 0.1em;
+}
+.paper .panel {
+  margin-top: 18px;
+}
+.chart-row {
+  display: grid;
+  grid-template-columns: 68px auto 28px;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.chart-row > div {
+  background: #eef2f1;
+}
+.chart-row > div > div {
+  height: 9px;
+}
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.report-table td {
+  border: 1px solid #cfdadc;
+  padding: 8px;
+  min-width: 75px;
+}
+.report-table tr:first-child,
+.report-table td:first-child {
+  font-weight: 600;
+}
+@media (max-width: 620px) {
+  .metrics-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calculator,
+  .submission {
+    gap: 10px;
+  }
+  dialog:has(.calculator),
+  dialog:has(.submission) {
+    padding: 16px;
+  }
+  .id-control {
+    gap: 6px;
+  }
+}

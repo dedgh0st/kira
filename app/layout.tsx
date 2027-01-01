@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import "@fontsource-variable/inter/index.css";
 import "./globals.css";
 import "./workspace.css";
+import "./reporting.css";
 export const metadata = {
   title: "Kira · Security reports",
   description: "Private security reporting workspace",

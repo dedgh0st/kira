@@ -32,7 +32,8 @@ import {
   check,
   markdown,
   rating,
-  distribution,
+  reference,
+  type Revision,
   details,
   sections,
   plan,
@@ -47,6 +48,9 @@ import Design from "./design";
 import { Rich, Formatted } from "./rich";
 import { FolderSelect, StatusSelect } from "./workspace-forms";
 import type { Entry } from "@/lib/workspace";
+import { Identity, Scoring, Classification } from "./finding-tools";
+import { Submission } from "./submission";
+import { Executive, Summary, DocumentControl, ReportCover } from "./report-preview";
 import Studio from "./studio";
 
 function move<T>(list: T[], index: number, delta: number) {
@@ -130,6 +134,8 @@ export default function Editor({
     window.scrollTo(0, 0);
   }
   const [id, select] = useState(initialFinding ?? (d.mode === "Bounty" ? d.findings[0]?.id : ""));
+  const [submitting, submitPreview] = useState(false),
+    [history, remember] = useState<Revision[]>(record.revisions ?? []);
   const [review, show] = useState(false),
     [ack, confirmReview] = useState(false),
     [busy, working] = useState(false),
@@ -173,11 +179,20 @@ export default function Editor({
     return <Field name={label} value={d[key]} update={(v) => patch({ [key]: v })} rows={rows} />;
   }
   function field(
-    key: keyof Omit<Finding, "pictures" | "retests" | "severity" | "id">,
+    key:
+      | "title"
+      | "priority"
+      | "description"
+      | "steps"
+      | "expected"
+      | "actual"
+      | "impact"
+      | "remediation"
+      | "refs",
     label: string,
     rows?: number,
   ) {
-    if (key !== "title" && key !== "asset" && key !== "priority" && key !== "vector")
+    if (key !== "title" && key !== "priority")
       return (
         f && (
           <Rich key={f.id + key} name={label} value={f[key]} update={(v) => change({ [key]: v })} />
@@ -253,8 +268,11 @@ export default function Editor({
         format,
         reviewed: ack,
       });
-      if (final) freeze([number.current, ...finals]);
-      else await download(res);
+      if (final) {
+        freeze([number.current, ...finals]);
+        const result = await res.json();
+        remember([...history, result.revision]);
+      } else await download(res);
     });
   }
   useEffect(() => {
@@ -277,7 +295,7 @@ export default function Editor({
     <main
       className="shell"
       onPasteCapture={(e) => {
-        if (preview || !f || edit || review || library || busy) return;
+        if (preview || !f || edit || document.querySelector("dialog[open]") || busy) return;
         const file = e.clipboardData.files[0];
         if (file) {
           e.preventDefault();
@@ -287,7 +305,14 @@ export default function Editor({
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        if (!preview && f && !edit && !review && !library && !busy && e.dataTransfer.files[0])
+        if (
+          !preview &&
+          f &&
+          !edit &&
+          !document.querySelector("dialog[open]") &&
+          !busy &&
+          e.dataTransfer.files[0]
+        )
           load(e.dataTransfer.files[0]);
       }}
     >
@@ -313,6 +338,12 @@ export default function Editor({
           <Palette />
           Report design
         </button>
+        {bounty && (
+          <button type="button" onClick={() => submitPreview(true)}>
+            <ClipboardCopy />
+            Submission preview
+          </button>
+        )}
         <div className="row spread">
           <small className="eyebrow">Findings · {d.findings.length}</small>
           <button type="button" title="Add finding" onClick={add}>
@@ -346,6 +377,7 @@ export default function Editor({
           Final versions · {finals.length}
         </button>
       </aside>
+      {submitting && <Submission d={d} patch={patch} close={() => submitPreview(false)} />}
       {library && <Library close={() => browse(false)} insert={insert} />}
       <section className="home">
         <header className="row spread">
@@ -391,35 +423,10 @@ export default function Editor({
         )}
         {preview ? (
           <article className="paper" style={{ "--accent": d.accent } as React.CSSProperties}>
-            <header
-              style={{
-                textAlign: d.cover === "Classic" ? "center" : "left",
-                borderTop: d.cover === "Signature" ? "10px solid " + d.accent : undefined,
-                paddingBlock: d.cover === "Compact" ? 0 : 36,
-              }}
-            >
-              {d.logo && (
-                <img
-                  alt="Logo"
-                  style={{
-                    display: "block",
-                    margin: d.cover === "Classic" ? "0 auto 20px" : "0 0 20px",
-                    maxHeight: 60,
-                    maxWidth: 150,
-                  }}
-                  src={imageURL(d.logo)}
-                />
-              )}
-
-              <small className="eyebrow">
-                {d.brand} · {d.classification} · {d.mode} · {final ? "Final" : "Draft"}
-              </small>
-              <h1 style={{ color: d.accent }}>{d.title}</h1>
-              <p>{distribution(d)}</p>
-              <p>
-                {d.client} · {d.author}
-              </p>
-            </header>
+            <ReportCover d={d} label={final ? "v" + version : "DRAFT"} />
+            {d.control && (
+              <DocumentControl d={d} label={final ? "v" + version : "DRAFT"} history={history} />
+            )}
             {d.contents && (
               <div className="panel stack">
                 <strong>Contents</strong>
@@ -432,17 +439,25 @@ export default function Editor({
                 )}
               </div>
             )}
-            {before.map(([k, v], i) => (
+            {before.map(([k, v, key], i) => (
               <div id={"section-" + i} key={k + i}>
                 <h2>{k}</h2>
                 <Formatted value={v} />
+                {d.analytics && key === "summary" && <Executive d={d} />}
               </div>
             ))}
             <h2 id={"section-" + before.length}>{findingLabel(d)}</h2>
+            {d.analytics && (
+              <>
+                {" "}
+                {![...before, ...after].some((x) => x[2] === "summary") && <Executive d={d} />}
+                <Summary d={d} />
+              </>
+            )}
             {d.findings.map((item, i) => (
               <section key={item.id}>
                 <h2>
-                  F{i + 1} · {item.title}
+                  {reference(item, i)} · {item.title}
                 </h2>
                 {details(item).map(([k, v], j) => (
                   <div key={k + j}>
@@ -458,10 +473,11 @@ export default function Editor({
                 ))}
               </section>
             ))}
-            {after.map(([k, v], i) => (
+            {after.map(([k, v, key], i) => (
               <div id={"section-" + (before.length + 1 + i)} key={k + i}>
                 <h2>{k}</h2>
                 <Formatted value={v} />
+                {d.analytics && key === "summary" && <Executive d={d} />}
               </div>
             ))}
           </article>
@@ -582,7 +598,7 @@ export default function Editor({
                       update={(status) => change({ status })}
                     />
                   </label>
-                  {field("asset", "Affected assets or endpoints", 2)}
+                  <Identity d={d} f={f} change={change} />
                   <div className="duo">
                     <label>
                       Severity
@@ -600,10 +616,10 @@ export default function Editor({
                     </label>
                     {field("priority", "Business priority and rationale")}
                   </div>
-                  {field("vector", "CVSS 3.1 or 4.0 base vector (optional)")}
-                  {f.vector && (
-                    <span className="note">{cvss ? rating(f) : "Invalid base vector"}</span>
-                  )}
+                  <Scoring key={"score" + f.id} f={f} change={change} />
+                  <Classification key={"class" + f.id} f={f} change={change} />
+                </div>
+                <div className="panel stack">
                   {field("description", "Description", 4)}
                   {field("steps", "Steps to reproduce", 4)}
                   {bounty && (
@@ -826,7 +842,7 @@ export default function Editor({
               </div>
             </div>
             <details>
-              <summary>Markdown preview</summary>
+              <summary>Markdown preview{bounty ? " · " + d.platform : ""}</summary>
               <pre>{markdown(d)}</pre>
             </details>
             <Button

@@ -1,3 +1,4 @@
+import { classification, parseVector, cweName, categories } from "./classification.ts";
 import { body, plain, toMarkdown, type Body } from "./rich.ts";
 import { z } from "zod";
 import calculator from "ae-cvss-calculator";
@@ -14,6 +15,7 @@ export const evidence = z.object({
 export type Evidence = z.infer<typeof evidence>;
 export const statuses = ["Open", "Retest", "Fixed", "Accepted Risk"] as const;
 export const finding = z.object({
+  ...classification,
   status: z.enum(statuses).default("Open"),
   id: z.uuid(),
   title: text,
@@ -79,6 +81,10 @@ export function outline(mode: "Bounty" | "Pentest"): Section[] {
     body: "",
   }));
 }
+export const themes = ["Corporate", "Midnight", "Minimal"] as const;
+export const platforms = ["Responsible disclosure", "HackerOne", "Bugcrowd", "Intigriti"] as const;
+export type Platform = (typeof platforms)[number];
+export type Revision = { version: number; date: string; author: string; note: string };
 export const schema = z
   .object({
     id: z.uuid(),
@@ -93,6 +99,17 @@ export const schema = z
       .regex(/^#[a-fA-F0-9]{6}$/)
       .default("#007765"),
     logo: z.uuid().optional(),
+    theme: z.enum(themes).default("Corporate"),
+    platform: z.enum(platforms).default("Responsible disclosure"),
+    header: z.string().max(90).optional(),
+    footer: z.string().max(90).optional(),
+    watermark: z.string().max(36).default(""),
+    pageNumbers: z.boolean().default(true),
+    control: z.boolean().default(false),
+    documentId: z.string().max(48).default(""),
+    reviewedBy: z.string().max(80).default(""),
+    revisionNote: z.string().max(220).default(""),
+    analytics: z.boolean().default(false),
     cover: z.enum(covers).default("Compact"),
     contents: z.boolean().default(false),
     layout: z.array(entry).min(sectionKeys.length).max(40).optional(),
@@ -131,6 +148,7 @@ export type RecordData = {
   version: number;
   changed: number;
   finals: number[];
+  revisions?: Revision[];
   archived: boolean;
 };
 export type State = {
@@ -150,43 +168,17 @@ export function create(mode: Report["mode"], title: string, client: string, auth
     author,
     cover: mode === "Bounty" ? "Compact" : "Signature",
     contents: mode === "Pentest",
+    control: mode === "Pentest",
+    analytics: mode === "Pentest",
+    theme: mode === "Pentest" ? "Corporate" : "Minimal",
     findings: mode === "Bounty" ? [newFinding()] : [],
   });
 }
 export function score(vector: string) {
-  const v = vector.trim();
-  if (!v) return null;
-  // Require each base metric exactly once. Unsupported metrics must never silently default.
-  const v4 = v.startsWith("CVSS:4.0/");
-  const metrics: Record<string, string> = v4
-    ? {
-        AV: "NALP",
-        AC: "LH",
-        AT: "NP",
-        PR: "NLH",
-        UI: "NPA",
-        VC: "HLN",
-        VI: "HLN",
-        VA: "HLN",
-        SC: "HLN",
-        SI: "HLN",
-        SA: "HLN",
-      }
-    : { AV: "NALP", AC: "LH", PR: "NLH", UI: "NR", S: "UC", C: "HLN", I: "HLN", A: "HLN" };
-  const [prefix, ...fields] = v.split("/");
-  if (!v4 && prefix !== "CVSS:3.1") return null;
-  for (const field of fields) {
-    const [k, val] = field.split(":");
-    if (
-      !Object.hasOwn(metrics, k) ||
-      val?.length !== 1 ||
-      field !== k + ":" + val ||
-      !metrics[k].includes(val)
-    )
-      return null;
-    delete metrics[k];
-  }
-  if (Object.keys(metrics).length) return null;
+  const parsed = parseVector(vector);
+  if (!parsed) return null;
+  const v4 = parsed.generation === "4.0",
+    v = parsed.vector;
   try {
     const value = (v4 ? new Cvss4P0(v) : new Cvss3P1(v)).calculateScores().base;
     if (typeof value !== "number" || !Number.isFinite(value)) return null;
@@ -231,6 +223,11 @@ export function check(doc: Report) {
     doc.brand,
     doc.client,
     doc.classification,
+    doc.header,
+    doc.footer,
+    doc.watermark,
+    doc.documentId,
+    ...(doc.control ? [doc.reviewedBy, doc.revisionNote] : []),
     ...sections(doc).flatMap(([k, v]) => [k, plain(v)]),
     ...doc.findings.flatMap((f) => [
       f.title,
@@ -241,10 +238,17 @@ export function check(doc: Report) {
   if (/\{\{[^}]+\}\}|\[TODO\]/i.test(searchable)) errors.push("Unresolved placeholder");
   if (/(?:password|authorization|api[_-]?key)\s*[:=]\s*[^\s]{5,}/i.test(searchable))
     warnings.push("Check for sensitive text");
+  const codes = new Set<string>();
   doc.findings.forEach((f, i) => {
     const label = "F" + (i + 1) + " · ";
     need(f.title, label + "Title");
-    need(f.asset, label + "Affected asset");
+    need(assets(f).join("\n"), label + "Affected asset");
+    const code = reference(f, i).toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9._-]*$/.test(code)) errors.push(label + "Invalid finding ID");
+    if (codes.has(code)) errors.push(label + "Duplicate finding ID");
+    codes.add(code);
+    if (!!f.likelihood !== !!f.businessImpact)
+      warnings.push(label + "Risk matrix requires both likelihood and business impact");
     need(f.description, label + "Description");
     need(f.impact, label + "Impact");
     if (doc.mode === "Pentest") need(f.remediation, label + "Remediation");
@@ -266,10 +270,10 @@ export function plan(d: Report) {
 export function findingLabel(d: Report) {
   return plan(d).find((x) => x.key === "findings")?.title || "Findings";
 }
-export function sections(d: Report, placement?: "before" | "after"): [string, Body][] {
+export function sections(d: Report, placement?: "before" | "after"): [string, Body, string][] {
   const entries = plan(d);
   const split = entries.findIndex((s) => s.key === "findings");
-  return entries.flatMap<[string, Body]>((s, i) => {
+  return entries.flatMap<[string, Body, string]>((s, i) => {
     if (
       s.hidden ||
       i === split ||
@@ -280,12 +284,36 @@ export function sections(d: Report, placement?: "before" | "after"): [string, Bo
     const value = Object.hasOwn(sectionNames, s.key)
       ? d[s.key as Exclude<SectionKey, "findings">]
       : s.body;
-    return plain(value).trim() ? [[s.title, value]] : [];
+    return plain(value).trim() ? [[s.title, value, s.key]] : [];
   });
+}
+export function assets(f: Finding) {
+  return Array.from(
+    new Set(
+      [f.asset, ...f.extraAssets]
+        .flatMap((value) => value.split(/\r?\n/))
+        .map((x) => x.trim())
+        .filter(Boolean),
+    ),
+  );
+}
+export function reference(f: Finding, index: number) {
+  return f.code.trim() || "F" + (index + 1);
+}
+export function nextCode(doc: Report) {
+  const prefix = "KIRA-" + new Date().getFullYear() + "-";
+  const used = new Set(doc.findings.map((f) => f.code.trim().toUpperCase()));
+  let n = 1;
+  while (used.has(prefix + String(n).padStart(3, "0"))) n++;
+  return prefix + String(n).padStart(3, "0");
 }
 export function details(f: Finding) {
   const pairs: [string, Body][] = [
-    ["Affected asset", f.asset],
+    ["Affected assets", assets(f).join("\n")],
+    ["CWE", cweName(f.cwe)],
+    ["OWASP Top 10", categories[f.owasp]?.name ?? ""],
+    ["Likelihood", f.likelihood],
+    ["Business impact", f.businessImpact],
     ["Severity", rating(f)],
     ["Status", f.status],
     ["CVSS base vector", f.vector],
@@ -305,15 +333,34 @@ export function details(f: Finding) {
   return pairs.filter(([, v]) => plain(v).trim());
 }
 export function markdown(d: Report) {
+  if (d.mode === "Bounty")
+    return submission(d)
+      .map(
+        (x) =>
+          "#".repeat(x.depth) +
+          " " +
+          x.heading +
+          (x.body ? "\n\n" + toMarkdown(x.body) : "") +
+          (x.evidence ?? ""),
+      )
+      .join("\n\n");
   return [
     "# " + d.title,
     [d.client, d.author].filter(Boolean).join(" · "),
     ...sections(d, "before").map(([k, v]) => "## " + k + "\n\n" + toMarkdown(v)),
-    ...(d.mode === "Pentest" ? ["## " + findingLabel(d)] : []),
+    "## " + findingLabel(d),
     ...d.findings.flatMap((f, i) => [
-      (d.mode === "Pentest" ? "### " : "## ") + f.title,
+      "### " + reference(f, i) + " · " + f.title,
       ...details(f).map(
-        ([k, v]) => (d.mode === "Pentest" ? "#### " : "### ") + k + "\n\n" + toMarkdown(v),
+        ([k, v]) =>
+          "#### " +
+          k +
+          "\n\n" +
+          (k === "Affected assets"
+            ? assets(f)
+                .map((a) => "- " + a)
+                .join("\n")
+            : toMarkdown(v)),
       ),
       ...f.pictures.map(
         (p, j) =>
@@ -342,4 +389,109 @@ export function distribution(d: Report) {
     .filter((level) => values.includes(level))
     .map((level) => level + " " + values.filter((v) => v === level).length)
     .join("   ·   ");
+}
+
+const formats = {
+  HackerOne: [
+    ["description", "Summary"],
+    ["target", "Affected asset"],
+    ["steps", "Steps to reproduce"],
+    ["expected", "Expected behavior"],
+    ["actual", "Observed behavior"],
+    ["evidence", "Supporting material"],
+    ["impact", "Impact"],
+    ["remediation", "Suggested remediation"],
+    ["refs", "References"],
+  ],
+  Bugcrowd: [
+    ["target", "Target and location"],
+    ["description", "Vulnerability details"],
+    ["impact", "Business impact"],
+    ["steps", "Proof of concept"],
+    ["expected", "Expected result"],
+    ["actual", "Actual result"],
+    ["evidence", "Attachments"],
+    ["remediation", "Recommended fix"],
+    ["refs", "References"],
+  ],
+  Intigriti: [
+    ["target", "Endpoint"],
+    ["description", "Detail"],
+    ["steps", "Reproduction steps"],
+    ["actual", "Observed result"],
+    ["expected", "Expected result"],
+    ["impact", "Impact"],
+    ["evidence", "Proof of concept"],
+    ["remediation", "Recommendation"],
+    ["refs", "References"],
+  ],
+  "Responsible disclosure": [
+    ["description", "Description"],
+    ["target", "Affected assets"],
+    ["impact", "Impact"],
+    ["steps", "Steps to reproduce"],
+    ["expected", "Expected behavior"],
+    ["actual", "Actual behavior"],
+    ["evidence", "Evidence"],
+    ["remediation", "Remediation"],
+    ["refs", "References"],
+  ],
+} as const;
+export type SubmissionBlock = {
+  depth: 1 | 2 | 3;
+  heading: string;
+  body?: Body;
+  evidence?: string;
+  pictures?: Evidence[];
+};
+export function submission(doc: Report) {
+  const out: SubmissionBlock[] = [{ depth: 1, heading: doc.title, body: doc.client || undefined }];
+  for (const [heading, body] of sections(doc, "before")) out.push({ depth: 2, heading, body });
+  for (const [i, f] of doc.findings.entries()) {
+    const heading = [f.code.trim(), f.title].filter(Boolean).join(" · ");
+    const metadata = [
+      rating(f) !== "Unrated" ? "Severity: " + rating(f) : "",
+      f.vector,
+      cweName(f.cwe),
+      categories[f.owasp]?.name,
+    ]
+      .filter(Boolean)
+      .join("  \n");
+    out.push({ depth: 2, heading: heading || "Finding " + (i + 1), body: metadata });
+    for (const [key, label] of formats[doc.platform]) {
+      if (key === "evidence") {
+        if (f.pictures.length)
+          out.push({
+            depth: 3,
+            heading: label,
+            pictures: f.pictures,
+            evidence: f.pictures
+              .map(
+                (p, j) =>
+                  "\n\n![Figure " +
+                  (i + 1) +
+                  "." +
+                  (j + 1) +
+                  "](evidence/" +
+                  (i + 1) +
+                  "-" +
+                  (j + 1) +
+                  ".png)\n\n" +
+                  p.caption,
+              )
+              .join(""),
+          });
+        continue;
+      }
+      const body =
+        key === "target"
+          ? assets(f)
+              .map((a) => "- " + a)
+              .join("\n")
+          : f[key];
+      if (plain(body).trim()) out.push({ depth: 3, heading: label, body });
+    }
+  }
+  for (const [heading, body] of sections(doc, "after")) out.push({ depth: 2, heading, body });
+  return out;
 }

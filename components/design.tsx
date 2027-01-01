@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 import {
   covers,
+  themes,
   plan,
   requiredSection,
   sectionNames,
@@ -36,13 +37,46 @@ export default function Design({
         <h1>Report design</h1>
       </div>
       <div className="panel stack">
-        <h2>Cover</h2>
+        <h2>Visual template</h2>
+        <div className="grid grid-cols-3 gap-2">
+          {themes.map((name) => (
+            <button
+              type="button"
+              key={name}
+              className="cover-choice"
+              aria-label={name}
+              aria-pressed={d.theme === name}
+              onClick={() =>
+                patch({
+                  theme: name,
+                  accent:
+                    name === "Minimal" ? "#333B41" : name === "Midnight" ? "#166897" : "#007765",
+                  cover: "Signature",
+                })
+              }
+            >
+              <span className={"sample-cover " + name}>
+                <b>Aa</b>
+                <br />
+                ━━━━
+                <br />
+                ━━━
+              </span>
+              {name}
+            </button>
+          ))}
+        </div>
+        <small>
+          Choosing a template resets the accent and cover layout. You can customize both below.
+        </small>
+        <h2>Cover layout</h2>
         <div className="grid grid-cols-3 gap-2">
           {covers.map((name) => (
             <button
               type="button"
               key={name}
               className="cover-choice"
+              aria-label={name}
               aria-pressed={d.cover === name}
               onClick={() => patch({ cover: name })}
             >
@@ -122,6 +156,99 @@ export default function Design({
           />
           Include table of contents
         </label>
+      </div>
+      <div className="panel stack">
+        <h2>Page details</h2>
+        <small>For PDF and Word. Leave a field blank to hide its text.</small>
+        <label>
+          Header
+          <input
+            maxLength={90}
+            value={d.header ?? [d.brand, d.classification].filter(Boolean).join("    /    ")}
+            onChange={(e) => patch({ header: e.target.value })}
+          />
+        </label>
+        <label>
+          Footer
+          <input
+            maxLength={90}
+            value={d.footer ?? ""}
+            placeholder="Automatic · report type or ID and version"
+            onChange={(e) => patch({ footer: e.target.value })}
+          />
+        </label>
+        <Button variant="outline" onClick={() => patch({ header: undefined, footer: undefined })}>
+          Restore automatic header and footer
+        </Button>
+        <label>
+          Watermark
+          <input
+            maxLength={36}
+            value={d.watermark}
+            onChange={(e) => patch({ watermark: e.target.value })}
+            placeholder="e.g. INTERNAL"
+          />
+        </label>
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={d.pageNumbers}
+            onChange={(e) => patch({ pageNumbers: e.target.checked })}
+          />
+          Show page numbers
+        </label>
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={d.analytics}
+            onChange={(e) => patch({ analytics: e.target.checked })}
+          />
+          Include severity chart, risk matrix and finding summary
+        </label>
+      </div>
+      <div className="panel stack">
+        <h2>Document control</h2>
+        <label>
+          Document ID
+          <input
+            maxLength={48}
+            value={d.documentId}
+            onChange={(e) => patch({ documentId: e.target.value })}
+          />
+        </label>
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={d.control}
+            onChange={(e) => patch({ control: e.target.checked })}
+          />
+          Publish document control and revision history
+        </label>
+        {d.control && (
+          <>
+            <label>
+              Reviewed by
+              <input
+                maxLength={80}
+                value={d.reviewedBy}
+                onChange={(e) => patch({ reviewedBy: e.target.value })}
+              />
+            </label>
+            <label>
+              Revision note
+              <textarea
+                rows={2}
+                maxLength={220}
+                value={d.revisionNote}
+                onChange={(e) => patch({ revisionNote: e.target.value })}
+              />
+            </label>
+            <small>
+              PDF and Word include previous final versions, authors and published change notes.
+              Review the history in Preview before sharing.
+            </small>
+          </>
+        )}
       </div>
       <div className="panel stack">
         <h2>Report sections</h2>

@@ -38,6 +38,22 @@ For development use `pnpm dev`. For Docker use `docker compose up --build -d`. C
 6. Wait for **Saved** before leaving. On a revision conflict, copy your edits before reloading. Review the generated files under **Review & export**. Plain text fields preserve line breaks. The Markdown export uses relative image links inside a ZIP. Check the destination program's formatting and upload the attachments manually.
 7. A final version stores its PDF, DOCX and ZIP together. Subsequent saves create a working revision. Version numbers follow draft saves and can skip numbers. Final versions remain available in the editor. Archive hides a report from active lists.
 
+## Finding intelligence
+
+- **Generate ID** creates a report-local ID in the form `KIRA-YYYY-001`. You can edit it. Custom IDs stay with findings when reordered. If left blank, positional labels (F1, F2, …) follow the current order. Finalization checks for duplicates without exposing internal UUIDs.
+- **Add asset** adds a separate endpoint. Existing line-separated asset lists still work. Exported asset lists omit blank lines and exact duplicates.
+- **Calculator** supports the base metrics of CVSS 3.1 and 4.0. Choose every metric or paste a complete base vector. A valid vector drives the severity shown in reports, dashboards and exports. Clear the vector to use the manual rating again.
+- Search CWE by number or name. The bundled catalog contains 957 non-deprecated weakness entries from [MITRE CWE 5.1](https://cwe.mitre.org/data/downloads.html). Kira suggests a category when the [OWASP Top 10 2025](https://owasp.org/Top10/2025/) lists exactly one match. Confirm or override it for the individual finding. You can also select OWASP without a CWE. No lookup sends report data off the server. The frozen snapshot and its third-party notices are in `lib/catalog.json` and the finding editor.
+- **Likelihood** and **Business impact** are optional manual judgments. Each cell in the 3 × 3 risk matrix counts findings with that pair of ratings. Missing assessments are excluded and counted separately. The severity distribution includes all findings, including fixed ones.
+
+## Report presentation and submissions
+
+**Report design** provides Corporate, Midnight and Minimal visual templates. Select a template before customizing the accent and cover layout. PDF and Word support page headers, footers, page numbers, a watermark, a severity chart, a risk matrix and a summary table. Inspect the downloaded documents for pagination. Word uses an editable native chart and a shaded title panel. PDF uses a full-page design. Headers, footers and page numbers start after a dedicated cover.
+
+New pentests include analytics and document control by default. Turn them on for older drafts in **Report design**. Enter a document ID, reviewer and publication note. Document control includes the version, UTC date, author and published revision notes from prior finals for this report. Dates unavailable on older finals appear as a dash. Review these names and notes before sharing. Previous downloads are unchanged.
+
+In **Bug bounty**, select Responsible disclosure, HackerOne, Bugcrowd or Intigriti when creating a report or in **Submission preview**. Inspect the draft, switch to Markdown or use **Copy Markdown**. The ZIP uses the same text and includes the evidence files. Attach images and adapt the text to each program manually. These are local writing templates, with no platform login, automatic submission or guarantee of identical rendering. Bounty Markdown omits the report author, tracking status, retests and business priority. PDF and Word remain full reports.
+
 ## Data handling
 
 - Editing runs in browser memory. Cancel discards local edits. Apply uploads a flattened PNG. Pixelation may leave information readable. A solid mask overwrites selected pixels in the rendered image. It cannot hide anything outside the selection. The source file and system clipboard remain under your control.
@@ -75,4 +91,4 @@ pnpm audit --prod
 
 Set `KIRA_CHROMIUM` to use an existing Chromium executable. Playwright creates a fresh temporary database and runs on loopback port 3276.
 
-See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes custom headers and footers, user-defined report templates, automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.
+See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes user-defined report templates, automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.

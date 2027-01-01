@@ -1,3 +1,5 @@
+import { PlatformSelect } from "./submission";
+import type { Platform } from "@/lib/model";
 import { useState } from "react";
 import { Bug, ShieldCheck, Trash2, ArrowRight } from "lucide-react";
 import { type Report, outline, create, type Finding, statuses } from "@/lib/model";
@@ -290,6 +292,7 @@ export function NewReport({
     [client, company] = useState<string>(),
     [busy, working] = useState(false),
     [error, notice] = useState("");
+  const [platform, setPlatform] = useState<Platform>("Responsible disclosure");
   const preset = starters[selected];
   const display = client ?? lineage(entries, folderId).find((e) => e.kind === "Client")?.name ?? "";
   return (
@@ -320,6 +323,7 @@ export function NewReport({
               accent,
               classification,
               folderId,
+              platform,
               cover: preset.cover,
               contents: preset.contents,
             });
@@ -344,6 +348,7 @@ export function NewReport({
             </button>
           ))}
         </div>
+        {preset.mode === "Bounty" && <PlatformSelect value={platform} update={setPlatform} />}
         <Field
           name="Report title"
           value={title}

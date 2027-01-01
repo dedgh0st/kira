@@ -1,3 +1,4 @@
+import { classificationFlow, submissionFlow } from "./classification-flow";
 import { workspaceFlow } from "./workspace-flow";
 import { test, expect } from "@playwright/test";
 import { writeFileSync } from "node:fs";
@@ -32,6 +33,7 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   expect((await post("setup", { password, name: "Other" })).status()).toBe(403);
   await button("Create example").click();
   await button("Inactive sessions remain open").click();
+  await classificationFlow(page, testInfo);
   await label("Description").click();
   await page.keyboard.press("Control+a");
   await page
@@ -40,7 +42,15 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
     .click();
   await screenshot("finding");
   await button("Report design").click();
+  await button("Midnight").click();
   await screenshot("covers");
+  await label("Header").fill("Orbit Labs assessment");
+  await label("Footer").fill("Private copy");
+  await label("Document ID").fill("TEST-04");
+  await page
+    .getByRole("textbox", { name: "Revision note", exact: true })
+    .fill("First reviewed issue");
+  await label("Watermark").fill("SAMPLE");
   const logo = await sharp({
     create: { width: 64, height: 64, channels: 3, background: "#007765" },
   })
@@ -158,13 +168,32 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   const initial = await get("pdf");
   expect(initial.subarray(0, 4).toString()).toBe("%PDF");
   writeFileSync(testInfo.outputPath("report.pdf"), initial);
-  const doc = unzipSync(await get("docx"));
+  const docx = await get("docx");
+  writeFileSync(testInfo.outputPath("report.docx"), docx);
+  const doc = unzipSync(docx);
+  expect(doc["word/charts/chart1.xml"]).toBeDefined();
+  const pageParts = Object.entries(doc)
+    .filter(([k]) => /word\/(header|footer)\d+.xml/.test(k))
+    .map(([, data]) => Buffer.from(data).toString())
+    .join(" ");
+  for (const value of ["Private copy", "Orbit Labs assessment", "SAMPLE", "NUMPAGES"])
+    expect(pageParts).toContain(value);
   const xml = Buffer.from(doc["word/document.xml"]).toString();
   expect(
     Object.keys(doc).filter((k) => k.startsWith("word/media/") && k.endsWith(".png")),
   ).toHaveLength(2);
   expect(xml).toContain("Masked test screenshot");
   expect(xml).toContain("Remediation");
+  for (const value of [
+    "Risk assessment matrix",
+    "ORBIT-001",
+    "account.example.test",
+    "CWE-287",
+    "A07:2025",
+    "First reviewed issue",
+  ])
+    expect(xml).toContain(value);
+  expect(xml).not.toContain(record.doc.findings[0].id);
   expect(xml).toContain("Review date");
   expect(xml).toContain("<w:tbl>");
   expect(xml).toContain("w:anchor=");
@@ -176,6 +205,11 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   await page.getByRole("textbox", { name: "Impact", exact: true }).fill("New revision");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   expect(initial.equals(await get("pdf"))).toBeTruthy();
+  await button("Report design").click();
+  await page.getByRole("textbox", { name: "Revision note", exact: true }).fill("Second revision");
+  await button("Preview").click();
+  await expect(page.locator(".paper")).toContainText("First reviewed issue");
+  await expect(page.locator(".paper")).toContainText("Second revision");
   await button("All reports").click();
   await workspaceFlow(page, testInfo);
   await page.getByTitle("Sign out").click();
@@ -195,6 +229,7 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBeTruthy();
   await page.setViewportSize({ width: 1280, height: 720 });
+  await submissionFlow(page, testInfo);
   await button("Finding library").click();
   await button("New template").click();
   await page.getByRole("dialog").getByLabel("Title").fill("Template test");

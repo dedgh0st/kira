@@ -90,6 +90,10 @@ export function Commands({
       keywords: [
         record.doc.client,
         f.asset,
+        ...f.extraAssets,
+        f.code,
+        f.cwe && "CWE-" + f.cwe,
+        f.owasp,
         f.status,
         plain(f.description),
         plain(f.impact),

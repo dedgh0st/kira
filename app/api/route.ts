@@ -12,6 +12,7 @@ import {
   login,
   owner,
   records,
+  revisions,
   save,
   storePicture,
 } from "@/lib/store";
@@ -179,6 +180,7 @@ export async function POST(r: NextRequest) {
       if (final && (check(doc).errors.length || !input.reviewed))
         return fail("Complete the review first");
       const format = z.enum(["pdf", "docx", "zip"]).parse(input.format);
+      const issuedOn = new Date().toISOString().slice(0, 10);
       const result = await render(
         doc,
         final ? "v" + version : "DRAFT",
@@ -188,16 +190,33 @@ export async function POST(r: NextRequest) {
             w: number;
             h: number;
           },
+        revisions(id),
+        issuedOn,
       );
       if (!final) return file(result[format], format, "draft");
       const inserted = db()
         .prepare(
-          "INSERT OR IGNORE INTO snapshots SELECT id,version,doc,?,?,? FROM reports WHERE id=? AND version=?",
+          "INSERT OR IGNORE INTO snapshots SELECT id,version,?,?,?,? FROM reports WHERE id=? AND version=?",
         )
-        .run(result.pdf, result.docx, result.zip, id, version);
+        .run(
+          JSON.stringify({ ...doc, issuedOn, revisionNote: doc.control ? doc.revisionNote : "" }),
+          result.pdf,
+          result.docx,
+          result.zip,
+          id,
+          version,
+        );
       if (!inserted.changes)
         return fail("Version changed or already finalized. Reload to see saved versions.", 409);
-      return json({ version });
+      return json({
+        version,
+        revision: {
+          version,
+          date: issuedOn,
+          author: doc.author,
+          note: doc.control ? doc.revisionNote : "",
+        },
+      });
     }
     return fail("Unknown action");
   } catch (error) {

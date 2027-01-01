@@ -67,20 +67,34 @@ export function login(name: string, password: string, setup: boolean) {
     .run(digest(token), Date.now() + 43200000);
   return token;
 }
+export function revisions(id: string) {
+  return db()
+    .prepare(
+      "SELECT version, json_extract(doc,'$.issuedOn') AS issued, json_extract(doc,'$.author') AS author, json_extract(doc,'$.revisionNote') AS note FROM snapshots WHERE report=? ORDER BY version",
+    )
+    .all(id)
+    .map((row) => ({
+      version: Number(row.version),
+      date: String(row.issued ?? ""),
+      author: String(row.author ?? ""),
+      note: String(row.note ?? ""),
+    }));
+}
 export function records(): RecordData[] {
-  const versions = db().prepare(
-    "SELECT version FROM snapshots WHERE report=? ORDER BY version DESC",
-  );
   return db()
     .prepare("SELECT * FROM reports ORDER BY changed DESC")
     .all()
-    .map((row) => ({
-      doc: schema.parse(JSON.parse(String(row.doc))),
-      version: Number(row.version),
-      changed: Number(row.changed),
-      archived: !!row.archived,
-      finals: versions.all(row.id).map((s) => Number(s.version)),
-    }));
+    .map((row) => {
+      const history = revisions(String(row.id));
+      return {
+        doc: schema.parse(JSON.parse(String(row.doc))),
+        version: Number(row.version),
+        changed: Number(row.changed),
+        archived: !!row.archived,
+        revisions: history,
+        finals: history.map((r) => r.version).reverse(),
+      };
+    });
 }
 export function save(doc: Report, version: number, archived: boolean) {
   return atomic(() => saveDraft(doc, version, archived));

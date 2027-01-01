@@ -23,34 +23,69 @@ import {
   details,
   distribution,
   markdown,
+  reference,
   rating,
+  type Revision,
   sections,
   type Report,
 } from "./model";
+import { controls, chrome, statistics, summaryTable } from "./reporting";
+import { coverPanel, coverBackground, wordPage, reportGrid, chart } from "./presentation";
 pdf.addVirtualFileSystem(fonts);
 type Picture = { bytes: Uint8Array; w: number; h: number };
-export async function render(d: Report, label: string, get: (id: string) => Picture) {
+export async function render(
+  d: Report,
+  label: string,
+  get: (id: string) => Picture,
+  history: Revision[] = [],
+  date = new Date().toISOString().slice(0, 10),
+) {
   const content: Content[] = [];
   const children: (Paragraph | Table)[] = [];
   const files: Record<string, Uint8Array> = { "report.md": strToU8(markdown(d)) };
   let cover = true;
+  const separate = d.cover !== "Compact",
+    dark = separate && d.theme === "Midnight";
+  const { header, footer } = chrome(d, label);
+  function add(pair: { pdf: Content; word: Paragraph | Table }) {
+    content.push(pair.pdf);
+    children.push(pair.word);
+  }
+  function analytics() {
+    const { matrix, note } = statistics(d);
+    line("Severity distribution", 12, true);
+    add(chart(d));
+    line("Risk assessment matrix", 12, true);
+    add(reportGrid(d, matrix, [37, 21, 21, 21], true));
+    line(note, 9);
+  }
+
   function page() {
     content.push({ text: "", pageBreak: "before" });
     children.push(new Paragraph({ pageBreakBefore: true }));
   }
   function line(s: string, size = 10, heading = false, id?: string) {
     const center = cover && d.cover === "Classic";
+    const color =
+      cover && dark
+        ? heading && size < 20
+          ? "#8CE7DA"
+          : "#FFFFFF"
+        : heading
+          ? d.accent
+          : "#17243C";
     const runs = s.split("\n").map(
       (text, i) =>
         new TextRun({
           text,
-          color: (heading ? d.accent : "#17243C").slice(1),
+          font: "Arial",
+          color: color.slice(1),
           size: 2 * size,
           bold: heading,
           break: i ? 1 : 0,
         }),
     );
-    const color = heading ? d.accent : "#17243C";
+
     content.push({
       text: s,
       id,
@@ -58,7 +93,7 @@ export async function render(d: Report, label: string, get: (id: string) => Pict
       fontSize: size,
       bold: heading,
       color,
-      margin: [0, heading ? 12 : 3, 0, 4],
+      margin: [0, cover && separate && size > 20 ? 92 : heading ? 12 : 3, 0, 4],
       lineHeight: 1.23,
     });
     children.push(
@@ -70,7 +105,7 @@ export async function render(d: Report, label: string, get: (id: string) => Pict
             ? HeadingLevel.HEADING_1
             : HeadingLevel.HEADING_2
           : undefined,
-        spacing: { before: heading ? 160 : 50, after: 60 },
+        spacing: { before: cover && separate && size > 20 ? 1950 : heading ? 160 : 50, after: 60 },
         children: id ? [new Bookmark({ id, children: runs })] : runs,
       }),
     );
@@ -164,19 +199,7 @@ export async function render(d: Report, label: string, get: (id: string) => Pict
       );
     }
   }
-  if (d.cover === "Signature") {
-    content.push({
-      canvas: [{ type: "rect", x: 0, y: 0, w: 490, h: 10, color: d.accent }],
-      margin: [0, 0, 0, 90],
-    });
-    children.push(
-      new Paragraph({ shading: { fill: d.accent.slice(1) }, spacing: { after: 1800 } }),
-    );
-  }
-  if (d.cover === "Classic") {
-    content.push({ text: " ", margin: [0, 140, 0, 0] });
-    children.push(new Paragraph({ spacing: { after: 2800 } }));
-  }
+  if (separate) content.push({ text: " ", margin: [0, 26, 0, 0] });
   if (d.logo) {
     const { bytes, w, h } = get(d.logo),
       scale = Math.min(160 / w, 64 / h, 1);
@@ -199,24 +222,27 @@ export async function render(d: Report, label: string, get: (id: string) => Pict
       }),
     );
   }
+  line([d.brand, d.classification.toUpperCase()].filter(Boolean).join("    /    "), 11, true);
+  line(d.title || "Untitled report", separate ? (d.title.length > 70 ? 26 : 34) : 23, true);
+  line([d.client, d.author].filter(Boolean).join("   ·   "), 13);
   line(
-    d.brand +
-      "   /   " +
-      d.classification.toUpperCase() +
-      "   /   " +
-      d.mode.toUpperCase() +
-      "   /   " +
-      label,
+    [d.documentId, d.mode.toUpperCase(), label, date].filter(Boolean).join("    /    "),
     10,
     true,
   );
-  line(d.title || "Untitled report", d.cover === "Compact" ? 25 : 34, true);
-  line(
-    [d.client, d.author, new Date().toISOString().slice(0, 10)].filter(Boolean).join("   ·   "),
-    12,
-  );
   cover = false;
-  if (d.cover !== "Compact") page();
+  if (separate) {
+    const lines = children.splice(0) as Paragraph[];
+    children.push(coverPanel(d, lines));
+    page();
+  }
+  if (d.control) {
+    const { info, revisions } = controls(d, label, history, date);
+    line("Document control", 17, true);
+    add(reportGrid(d, info, [30, 70]));
+    line("Revision history", 13, true);
+    add(reportGrid(d, revisions, [15, 20, 23, 42]));
+  }
   const before = sections(d, "before"),
     after = sections(d, "after");
   if (d.contents) {
@@ -250,19 +276,28 @@ export async function render(d: Report, label: string, get: (id: string) => Pict
   function section(title: string) {
     line(title, 16, true, "section" + index++);
   }
-  for (const [k, v] of before) {
+  if (d.control && !d.contents) page();
+  const hasSummary = [...before, ...after].some(([, , key]) => key === "summary");
+  function reportSection([k, v, key]: [string, Body, string]) {
     section(k);
     body(v);
+    if (key === "summary" && d.analytics) analytics();
   }
+  before.forEach(reportSection);
   section(findingLabel(d) + " · " + d.findings.length);
-  if (d.findings.length) line(distribution(d), 11, true);
-  for (const [i, f] of d.findings.entries())
-    line("F" + (i + 1) + "   " + rating(f) + "   /   " + (f.title || "Untitled"));
+  if (d.analytics) {
+    if (!hasSummary) analytics();
+    line("Finding summary", 12, true);
+    add(reportGrid(d, summaryTable(d), [20, 40, 20, 20]));
+  } else if (d.findings.length) {
+    line(distribution(d), 11, true);
+    for (const [i, f] of d.findings.entries())
+      line(reference(f, i) + "   " + rating(f) + "   /   " + (f.title || "Untitled"));
+  }
   for (const [i, f] of d.findings.entries()) {
     content.push({ text: "", pageBreak: "before" });
     children.push(new Paragraph({ pageBreakBefore: true }));
-    line("F" + (i + 1) + "   /   " + f.title, 20, true);
-    line(f.id, 8);
+    line(reference(f, i) + "   /   " + f.title, 20, true);
     for (const [k, v] of details(f)) {
       line(k, 11, true);
       body(v);
@@ -290,23 +325,46 @@ export async function render(d: Report, label: string, get: (id: string) => Pict
       line(`Figure ${i + 1}.${j + 1}   ${p.caption}`, 9);
     }
   }
-  for (const [k, v] of after) {
-    section(k);
-    body(v);
-  }
+  after.forEach(reportSection);
   const buffer = await pdf
     .createPdf({
       pageSize: "A4",
-      pageMargins: [52, 52, 52, 58],
+      pageMargins: [52, 64, 52, 58],
       content,
-      footer: (page, count) => ({
-        text: `${d.brand}     /     ${d.classification}      ·      ${label}                  ${page} / ${count}`,
-        fontSize: 8,
-        color: "#667085",
-        margin: [52, 18],
-      }),
+      background: (page) => (separate && page === 1 ? coverBackground(d) : []),
+      watermark: d.watermark
+        ? {
+            text: d.watermark,
+            opacity: 0.095,
+            color: "#627D96",
+            bold: true,
+            angle: -32,
+            fontSize: Math.min(64, 760 / d.watermark.length),
+          }
+        : undefined,
+      header: (page) =>
+        separate && page === 1
+          ? []
+          : { text: header, fontSize: 8, color: "#526273", margin: [52, 27, 52, 0] },
+      footer: (page, count) =>
+        separate && page === 1
+          ? []
+          : {
+              columns: [
+                { text: footer },
+                { text: d.pageNumbers ? page + " / " + count : "", width: 65, alignment: "right" },
+              ],
+              fontSize: 8,
+              color: "#526273",
+              margin: [52, 17, 52, 0],
+            },
     })
     .getBuffer();
-  const word = await Packer.toBuffer(new Document({ sections: [{ children }] }));
+  const word = await Packer.toBuffer(
+    new Document({
+      styles: { default: { document: { run: { font: "Arial", size: 20, color: "17243C" } } } },
+      sections: [{ ...wordPage(d, label), children }],
+    }),
+  );
   return { pdf: Buffer.from(buffer), docx: word, zip: zipSync(files, { level: 0 }) };
 }
