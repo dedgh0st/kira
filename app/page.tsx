@@ -171,6 +171,7 @@ export default function Home() {
   if (!state.preferences) return <main className="empty">Reload to update the workspace.</main>;
   return (
     <Workspace
+      catalog={state.catalog ?? { custom: [], defaults: { Pentest: "pentest", Bounty: "bounty" } }}
       records={state.records ?? []}
       entries={state.entries ?? []}
       prefs={state.preferences}

@@ -19,7 +19,7 @@ export default function Design({
 }: {
   d: Report;
   patch: (v: Partial<Report>) => void;
-  logo: (file: File) => void;
+  logo?: (file: File) => void;
 }) {
   const layout = plan(d);
   function change(key: string, fields: Partial<Section>) {
@@ -32,10 +32,12 @@ export default function Design({
   }
   return (
     <>
-      <div>
-        <small className="eyebrow">PDF & Word</small>
-        <h1>Report design</h1>
-      </div>
+      {logo && (
+        <div>
+          <small className="eyebrow">PDF & Word</small>
+          <h1>Report design</h1>
+        </div>
+      )}
       <div className="panel stack">
         <h2>Visual template</h2>
         <div className="grid grid-cols-3 gap-2">
@@ -126,28 +128,30 @@ export default function Design({
             />
           ))}
         </div>
-        <div className="row">
-          {d.logo && (
-            <>
-              <img alt="Current logo" className="max-w-32 max-h-12" src={imageURL(d.logo)} />
-              <Button variant="outline" onClick={() => patch({ logo: undefined })}>
-                Remove logo
-              </Button>
-            </>
-          )}
-          <label>
-            Logo
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) logo(file);
-                e.target.value = "";
-              }}
-            />
-          </label>
-        </div>
+        {logo && (
+          <div className="row">
+            {d.logo && (
+              <>
+                <img alt="Current logo" className="max-w-32 max-h-12" src={imageURL(d.logo)} />
+                <Button variant="outline" onClick={() => patch({ logo: undefined })}>
+                  Remove logo
+                </Button>
+              </>
+            )}
+            <label>
+              Logo
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) logo(file);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+        )}
         <label className="row">
           <input
             type="checkbox"
@@ -208,14 +212,16 @@ export default function Design({
       </div>
       <div className="panel stack">
         <h2>Document control</h2>
-        <label>
-          Document ID
-          <input
-            maxLength={48}
-            value={d.documentId}
-            onChange={(e) => patch({ documentId: e.target.value })}
-          />
-        </label>
+        {logo && (
+          <label>
+            Document ID
+            <input
+              maxLength={48}
+              value={d.documentId}
+              onChange={(e) => patch({ documentId: e.target.value })}
+            />
+          </label>
+        )}
         <label className="row">
           <input
             type="checkbox"
@@ -224,7 +230,7 @@ export default function Design({
           />
           Publish document control and revision history
         </label>
-        {d.control && (
+        {logo && d.control && (
           <>
             <label>
               Reviewed by
@@ -252,50 +258,65 @@ export default function Design({
       </div>
       <div className="panel stack">
         <h2>Report sections</h2>
-        <p>Edit section text in Overview. Hidden and empty sections stay out of exports.</p>
+        <p>
+          {logo ? "Edit section text in Overview." : "Add reusable plain text below each heading."}{" "}
+          Hidden and empty sections stay out of exports.
+        </p>
         {layout.map((s, i) => (
-          <div className="layout-row" data-hidden={s.hidden} key={s.key}>
-            <input
-              aria-label={"Section " + (i + 1) + " title"}
-              maxLength={120}
-              value={s.title}
-              onChange={(e) => change(s.key, { title: e.target.value })}
-            />
-            <button
-              type="button"
-              disabled={!i}
-              title={"Move up " + s.title}
-              onClick={() => shift(i, -1)}
-            >
-              <ArrowUp />
-            </button>
-            <button
-              type="button"
-              disabled={i === layout.length - 1}
-              title={"Move down " + s.title}
-              onClick={() => shift(i, 1)}
-            >
-              <ArrowDown />
-            </button>
-            <button
-              type="button"
-              disabled={requiredSection(s.key, d.mode === "Bounty")}
-              title={(s.hidden ? "Show " : "Hide ") + s.title}
-              onClick={() => change(s.key, { hidden: !s.hidden })}
-            >
-              {s.hidden ? <EyeOff /> : <Eye />}
-            </button>
-            {!Object.hasOwn(sectionNames, s.key) && (
+          <div key={s.key}>
+            <div className="layout-row" data-hidden={s.hidden}>
+              <input
+                aria-label={"Section " + (i + 1) + " title"}
+                maxLength={120}
+                value={s.title}
+                onChange={(e) => change(s.key, { title: e.target.value })}
+              />
               <button
                 type="button"
-                title={"Remove " + s.title}
-                onClick={() => {
-                  if (confirm("Delete this section and its text?"))
-                    patch({ layout: layout.filter((x) => x.key !== s.key) });
-                }}
+                disabled={!i}
+                title={"Move up " + s.title}
+                onClick={() => shift(i, -1)}
               >
-                <Trash2 />
+                <ArrowUp />
               </button>
+              <button
+                type="button"
+                disabled={i === layout.length - 1}
+                title={"Move down " + s.title}
+                onClick={() => shift(i, 1)}
+              >
+                <ArrowDown />
+              </button>
+              <button
+                type="button"
+                disabled={requiredSection(s.key, d.mode === "Bounty")}
+                title={(s.hidden ? "Show " : "Hide ") + s.title}
+                onClick={() => change(s.key, { hidden: !s.hidden })}
+              >
+                {s.hidden ? <EyeOff /> : <Eye />}
+              </button>
+              {!Object.hasOwn(sectionNames, s.key) && (
+                <button
+                  type="button"
+                  title={"Remove " + s.title}
+                  onClick={() => {
+                    if (confirm("Delete this section and its text?"))
+                      patch({ layout: layout.filter((x) => x.key !== s.key) });
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              )}
+            </div>
+            {!logo && s.key !== "findings" && (
+              <textarea
+                aria-label={s.title + " starter text"}
+                rows={2}
+                maxLength={4000}
+                placeholder="Optional starter text"
+                value={typeof s.body === "string" ? s.body : ""}
+                onChange={(e) => change(s.key, { body: e.target.value })}
+              />
             )}
           </div>
         ))}

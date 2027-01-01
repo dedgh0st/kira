@@ -26,7 +26,18 @@ For development use `pnpm dev`. For Docker use `docker compose up --build -d`. C
 - A new report suggests its client's name. The name in an existing report is independent of its workspace location. Internal notes and engagement assets are searchable locally and stay out of exports. Copy only the intended scope into the report.
 - **Findings** filters by severity and tracking status. Changing the status creates a report revision. The status appears in new exports. Open, Retest, Fixed and Accepted Risk are manual decisions separate from individual retest results. Review older findings after upgrading. They start as Open.
 - **Quick search** opens with Cmd+K or Ctrl+K. Use the arrow keys and Enter to open an active report, finding or directory item, or jump to a workspace page. Search runs in the browser. The editor saves pending changes before opening search.
-- **Library** manages reusable finding text and offers three built-in report layouts. Retest starts a new assessment with verification sections. **Settings** changes the author name and branding defaults for future reports.
+- **Library** manages reusable finding text. **Report templates** manages designs, section outlines and defaults for new reports. **Settings** changes the author name and branding defaults for future reports.
+
+## Report templates
+
+1. Open **Report templates** from the workspace. Preview any design using a sample cover and outline. The built-in Pentest, Bug bounty and Retest designs follow the current workspace branding. Retest uses the Pentest report type with verification sections.
+2. Select **New template** or duplicate an existing design. Choose a unique name, then adjust the cover, colors, page details, document control and sections. Add optional plain starter text to individual sections. For Bug bounty, choose a submission format. Review your changes and select **Save template**.
+3. Use **Set default** separately for Pentest and Bug bounty. **New report** preselects that type's default. You can change the selection or click **Use** on a template card. Reports receive independent copies. Later changes to templates and settings leave existing drafts and final versions untouched.
+4. Edit or delete custom designs from their cards. Built-ins are read-only. Deleting a default restores its type's original built-in. An edit based on an outdated version is rejected. Copy changes before refreshing.
+
+**Export JSON** downloads a portable, unencrypted version 1 template. It includes branding, page settings, section order, hidden sections and all starter text. Review those fields before sharing. Use generic wording and keep sensitive details out of templates. Report titles, client records, authors, findings, logos, images and signatures are outside the template format. Add logos and engagement-specific content in each report.
+
+**Import JSON** accepts a Kira report template up to 1 MiB. Review the contents before saving a new copy. Imports never overwrite existing templates or change defaults. Kira validates the format, version, field limits and required sections. Templates support up to 40 sections and 4,000 characters of starter text per section. Use plain text without HTML tags or embedded images. Templates are included in workspace backups.
 
 ## First report
 
@@ -72,7 +83,7 @@ Open a finding and select, drop or paste one or more PNG or JPEG images. Each fi
 
 ## Backup and restore
 
-Before upgrading, make an encrypted backup using the previous version. The first database connection adds directory and preference tables in a transaction and upgrades the schema from version 1 to 2. Existing report documents and final files are preserved. The updated restore script accepts either version. For rollback, stop the service and restore the pre-upgrade backup into a fresh directory using the previous release. Keep the upgraded volume separate so newer revisions remain recoverable.
+Before upgrading, make an encrypted backup using the previous version. The first database connection upgrades schema versions 1 and 2 to version 3 in a transaction. It adds missing workspace tables and separate report template and default tables. Existing report documents, finding templates and final files are preserved. The restore script accepts versions 1 through 3. For rollback, stop the service and restore the pre-upgrade backup into a fresh directory using the previous release. Keep the upgraded volume separate so newer revisions remain recoverable.
 
 The storage utility creates a consistent SQLite snapshot and removes active sessions from the snapshot. It streams plaintext through the pipe. Use GnuPG on the host and protect its passphrase separately. Keep backups outside the repository. Temporary staging files are created under the data directory.
 
@@ -100,4 +111,4 @@ pnpm audit --prod
 
 Set `KIRA_CHROMIUM` to use an existing Chromium executable. Playwright creates a fresh temporary database and runs on loopback port 3276.
 
-See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes user-defined report templates, automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.
+See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes a visual template builder, automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.

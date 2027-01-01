@@ -1,0 +1,289 @@
+.starter-grid.report-types {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.report-types .mode small {
+  display: block;
+}
+.template-manager {
+  gap: 24px;
+}
+.template-manager > div:first-child p {
+  margin: 0;
+}
+.workspace-title:has(+ .template-manager) {
+  margin-bottom: 8px;
+}
+.template-filter {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.template-filter .row {
+  gap: 3px;
+  background: #e8eeeb;
+  border-radius: 10px;
+  padding: 4px;
+}
+.template-filter button {
+  padding: 7px 13px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 540;
+  color: #496360;
+}
+.template-filter button[aria-pressed="true"] {
+  box-shadow: 0 1px 4px #10271f17;
+  background: white;
+  color: var(--green);
+}
+.template-filter label {
+  position: relative;
+}
+.template-filter label svg {
+  position: absolute;
+  left: 12px;
+  top: 11px;
+  color: var(--dim);
+}
+.template-filter label input[type="search"] {
+  padding: 8px 12px 8px 38px;
+  margin: 0;
+}
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 20px;
+}
+.template-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 4px #11272106;
+  background: white;
+  min-width: 0;
+}
+.template-card > button {
+  border-radius: 14px 14px 0 0;
+  overflow: hidden;
+}
+.template-thumb {
+  height: 160px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(#15393415 1px, transparent 1px) 0 0 / 12px 12px,
+    #e6efed;
+}
+.template-thumb.Minimal {
+  background-color: #e8edf5;
+}
+.template-thumb.Classic {
+  background-color: #f4ede4;
+}
+.template-thumb.Midnight {
+  background-color: #d9e2ed;
+}
+.mini-sheet {
+  grid-area: 1 / 1;
+  background: white;
+  width: 128px;
+  height: 166px;
+  box-shadow: 0 6px 20px #11323326;
+  padding: 13px;
+  text-align: left;
+  border-radius: 3px;
+  transform: translate(-10px, 25px) rotate(-5deg);
+  border-top: 5px solid var(--accent);
+  transition: transform 0.18s;
+}
+.mini-sheet.back {
+  transform: translate(20px, 31px) rotate(10deg);
+  border: none;
+  padding-top: 20px;
+}
+.mini-sheet span {
+  display: block;
+  font-size: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.mini-sheet b {
+  display: block;
+  margin: 18px 0 12px;
+  color: var(--accent);
+  font-size: 14px;
+  line-height: 1.18;
+  max-width: 85px;
+  letter-spacing: -0.045em;
+}
+.mini-sheet i {
+  display: block;
+  height: 3px;
+  width: 90%;
+  margin: 6px 0;
+  background: currentColor;
+  opacity: 0.14;
+  border-radius: 8px;
+}
+.mini-sheet i:last-child {
+  width: 50%;
+}
+.Classic .mini-sheet.front {
+  text-align: center;
+  border-top: 0;
+}
+.Classic .mini-sheet.front > * {
+  margin-inline: auto;
+}
+.Compact .mini-sheet.front {
+  border-top: 0;
+}
+.Compact .mini-sheet b {
+  margin-top: 10px;
+}
+.Midnight .mini-sheet.front,
+.Midnight .mini-sheet.front b {
+  color: white;
+  background: #10243a;
+}
+.template-card > button:hover .front {
+  transform: translate(-10px, 20px) rotate(-2deg);
+}
+.template-info {
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.template-info button[aria-pressed="true"] {
+  color: var(--green);
+  opacity: 1;
+  background: #e8f7f1;
+}
+.template-info h2 {
+  margin-top: 9px;
+}
+.template-info p {
+  margin: 2px 0 16px;
+  font-size: 13px;
+  flex: 1;
+}
+.template-actions {
+  gap: 2px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  flex-wrap: wrap;
+}
+.template-actions button:last-child {
+  margin-left: auto;
+  color: var(--green);
+}
+.template-actions button[title="Delete"]:hover {
+  color: #a64231;
+}
+.template-manager dialog {
+  overflow-wrap: anywhere;
+}
+.template-manager dialog:has(.template-edit, .template-preview) {
+  width: min(720px, 95vw);
+}
+.template-manager dialog:has(.template-edit)[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+.template-manager dialog > div:first-child {
+  flex: none;
+}
+.template-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: #f5f8f7;
+  padding: 18px 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--line);
+  margin-inline: -26px;
+}
+.template-edit > .panel {
+  flex: none;
+  gap: 14px;
+}
+.template-edit .layout-row input {
+  margin-top: 0;
+}
+.template-bottom {
+  margin-top: 16px;
+  flex: none;
+}
+.template-preview {
+  background: white;
+  overflow-wrap: anywhere;
+}
+.template-outline {
+  padding: 20px 0;
+}
+.template-outline h3 {
+  font-weight: 600;
+  margin-top: 12px;
+}
+.template-outline p {
+  white-space: pre-wrap;
+}
+.template-edit .template-preview {
+  padding: 14px;
+}
+.template-manager dialog:has(> .template-preview) .template-bottom {
+  position: sticky;
+  bottom: -26px;
+  background: white;
+  padding-block: 14px;
+}
+@media (max-width: 620px) {
+  .template-manager dialog {
+    padding: 16px;
+  }
+  .template-edit {
+    padding: 10px;
+    margin-inline: -16px;
+  }
+  .template-edit > .panel {
+    padding: 14px;
+  }
+  .template-edit .layout-row input:not([type]) {
+    padding: 9px;
+  }
+  .template-filter label {
+    width: 100%;
+  }
+  .template-filter .row {
+    width: 100%;
+    justify-content: space-around;
+  }
+  .template-filter button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .template-bottom {
+    gap: 4px;
+  }
+  .template-bottom button {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .template-manager dialog:has(> .template-preview) .template-bottom {
+    bottom: -16px;
+  }
+  .report-types .mode {
+    overflow-wrap: anywhere;
+  }
+  .report-types .mode svg {
+    display: none;
+  }
+}

@@ -1,8 +1,9 @@
 import { PlatformSelect } from "./submission";
 import type { Platform } from "@/lib/model";
+import { instantiate, starterInfo, type Catalog, type Preset } from "@/lib/report-templates";
 import { useState } from "react";
 import { Bug, ShieldCheck, Trash2, ArrowRight } from "lucide-react";
-import { type Report, outline, create, type Finding, statuses } from "@/lib/model";
+import { type Report, type Finding, statuses } from "@/lib/model";
 import {
   type Entry,
   type Preferences,
@@ -248,41 +249,22 @@ export function Settings({
     </form>
   );
 }
-export const starters = [
-  {
-    name: "Pentest",
-    description: "Client assessment",
-    mode: "Pentest",
-    cover: "Signature",
-    contents: true,
-  },
-  {
-    name: "Bug bounty",
-    description: "Single submission",
-    mode: "Bounty",
-    cover: "Compact",
-    contents: false,
-  },
-  {
-    name: "Retest",
-    description: "Verification report",
-    mode: "Pentest",
-    cover: "Classic",
-    contents: true,
-  },
-] as const;
 export function NewReport({
   prefs,
   entries,
   folder,
   starter,
+  presets,
+  defaults,
   open,
   close,
 }: {
   prefs: Preferences;
   entries: Entry[];
   folder?: string;
-  starter: number;
+  starter: string;
+  presets: Preset[];
+  defaults: Catalog["defaults"];
   open: (doc: Report) => Promise<void>;
   close: () => void;
 }) {
@@ -292,8 +274,12 @@ export function NewReport({
     [client, company] = useState<string>(),
     [busy, working] = useState(false),
     [error, notice] = useState("");
-  const [platform, setPlatform] = useState<Platform>("Responsible disclosure");
-  const preset = starters[selected];
+  const preset = (presets.find((t) => t.id === selected) ?? presets[0]).data;
+  const [platform, setPlatform] = useState<Platform>();
+  function pick(id: string) {
+    set(id);
+    setPlatform(undefined);
+  }
   const display = client ?? lineage(entries, folderId).find((e) => e.kind === "Client")?.name ?? "";
   return (
     <Modal title="New report" close={close}>
@@ -303,44 +289,22 @@ export function NewReport({
           e.preventDefault();
           working(true);
           try {
-            const { brand, accent, classification } = prefs;
-            const doc = create(preset.mode, title.trim(), display, prefs.name);
-            if (preset.name === "Retest") {
-              const names: Record<string, string> = {
-                summary: "Retest summary",
-                scope: "Retest scope",
-                period: "Verification period",
-                findings: "Verification results",
-                roadmap: "Remaining actions",
-              };
-              doc.layout = outline("Pentest")
-                .map((s) => ({ ...s, title: names[s.key] ?? s.title }))
-                .sort((a, b) => Number(a.key === "roadmap") - Number(b.key === "roadmap"));
-            }
-            await open({
-              ...doc,
-              brand,
-              accent,
-              classification,
-              folderId,
-              platform,
-              cover: preset.cover,
-              contents: preset.contents,
-            });
+            const doc = instantiate(preset, title.trim(), display, prefs.name);
+            await open({ ...doc, folderId, platform: platform ?? doc.platform });
           } catch (e) {
             notice(message(e));
             working(false);
           }
         }}
       >
-        <div className="starter-grid">
-          {starters.map((item, i) => (
+        <div className="starter-grid report-types">
+          {starterInfo.slice(0, 2).map((item) => (
             <button
               key={item.name}
               className="mode"
               type="button"
-              aria-pressed={selected === i}
-              onClick={() => set(i)}
+              aria-pressed={preset.mode === item.mode}
+              onClick={() => pick(defaults[item.mode])}
             >
               {item.mode === "Bounty" ? <Bug /> : <ShieldCheck />}
               <strong>{item.name}</strong>
@@ -348,7 +312,26 @@ export function NewReport({
             </button>
           ))}
         </div>
-        {preset.mode === "Bounty" && <PlatformSelect value={platform} update={setPlatform} />}
+        <label>
+          Report template
+          <select value={selected} onChange={(e) => pick(e.target.value)}>
+            {presets
+              .filter((t) => t.data.mode === preset.mode)
+              .map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.data.name}
+                  {defaults[preset.mode] === t.id ? " · Default" : ""}
+                </option>
+              ))}
+          </select>
+        </label>
+        <small>
+          {preset.theme} · {preset.cover} cover · {preset.layout.filter((s) => !s.hidden).length}{" "}
+          sections
+        </small>
+        {preset.mode === "Bounty" && (
+          <PlatformSelect value={platform ?? preset.platform} update={setPlatform} />
+        )}
         <Field
           name="Report title"
           value={title}

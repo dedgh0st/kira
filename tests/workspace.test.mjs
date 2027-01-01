@@ -1,3 +1,4 @@
+import { builtins } from "../lib/report-templates.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -5,7 +6,15 @@ import { mkdtempSync, rmSync, openSync, closeSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { db, editEntry, save, records, login, workspace } from "../lib/store.ts";
+import {
+  db,
+  editEntry,
+  save,
+  records,
+  login,
+  workspace,
+  editReportTemplate,
+} from "../lib/store.ts";
 import { create, newFinding, markdown } from "../lib/model.ts";
 import { findingsOf, belongsTo, locationName } from "../lib/workspace.ts";
 
@@ -27,7 +36,7 @@ test("v1 upgrade, workspace boundaries, backup and restore", (t) => {
   old.close();
   assert.equal(records()[0].doc.findings[0].status, "Open");
   assert.equal(records()[0].version, 5);
-  assert.equal(db().prepare("PRAGMA user_version").get().user_version, 2);
+  assert.equal(db().prepare("PRAGMA user_version").get().user_version, 3);
   login("Tester", crypto.randomUUID(), true);
   const entry = (name, kind, parentId = null) => ({
     name,
@@ -60,6 +69,10 @@ test("v1 upgrade, workspace boundaries, backup and restore", (t) => {
   assert.equal(findingsOf(records()).length, 0);
   assert.ok(editEntry({ ...first, version: 1 }, true));
   assert.equal(editEntry({ ...second, version: 1 }, true), undefined);
+  const id = crypto.randomUUID();
+  const data = { ...builtins(workspace().preferences)[0].data, name: "Custom" };
+  editReportTemplate({ op: "save", id, data, version: 0 });
+  editReportTemplate({ op: "default", id, version: 1 });
   const backupFile = join(dir, "snapshot");
   const fd = openSync(backupFile, "wx", 0o600);
   const backup = spawnSync(process.execPath, ["scripts/storage.mjs", "backup"], {
@@ -78,5 +91,10 @@ test("v1 upgrade, workspace boundaries, backup and restore", (t) => {
   const restored = new DatabaseSync(join(target, "kira.sqlite"));
   assert.equal(restored.prepare("SELECT count(*) AS n FROM directory").get().n, 3);
   assert.equal(restored.prepare("SELECT count(*) AS n FROM sessions").get().n, 0);
+  assert.equal(restored.prepare("SELECT id FROM report_defaults").get().id, id);
+  assert.deepEqual(
+    JSON.parse(restored.prepare("SELECT body FROM report_templates").get().body),
+    data,
+  );
   restored.close();
 });

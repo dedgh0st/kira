@@ -1,3 +1,4 @@
+import { mutation, fileLimit } from "@/lib/report-templates";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import sharp from "sharp";
@@ -6,6 +7,7 @@ import { entrySchema, preferences } from "@/lib/workspace";
 import {
   workspace,
   editEntry,
+  editReportTemplate,
   updatePreferences,
   db,
   digest,
@@ -133,6 +135,11 @@ export async function POST(r: NextRequest) {
         .png()
         .toBuffer({ resolveWithObject: true });
       return json(storePicture(id, data, out.width, out.height));
+    }
+    if (action === "report-template") {
+      const input = mutation.parse(JSON.parse((await limited(r, fileLimit)).toString()));
+      const error = editReportTemplate(input);
+      return error ? fail(error, 409) : json({ ok: true });
     }
     const input = JSON.parse((await limited(r, 4 * 1024 * 1024)).toString());
     if (action === "directory" || action === "remove-entry") {

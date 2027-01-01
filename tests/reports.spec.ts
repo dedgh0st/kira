@@ -1,3 +1,4 @@
+import { templateFlow } from "./template-flow";
 import { studioFlow } from "./studio-flow";
 import { classificationFlow, submissionFlow } from "./classification-flow";
 import { workspaceFlow } from "./workspace-flow";
@@ -32,6 +33,14 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
       data: data as object,
     });
   expect((await post("setup", { password, name: "Other" })).status()).toBe(403);
+  expect(
+    (
+      await request.post("/api?action=report-template", {
+        headers: { "x-kira": "1" },
+        data: { op: "default", id: "retest", version: 0 },
+      })
+    ).status(),
+  ).toBe(401);
   await button("Create example").click();
   await button("Inactive sessions remain open").click();
   await classificationFlow(page, testInfo);
@@ -242,5 +251,6 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   await expect(page.getByRole("textbox", { name: "Finding title" })).toHaveValue("Template test");
   await expect(label("Affected assets or endpoints")).toHaveValue("");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await templateFlow(page, testInfo);
   expect(errors).toEqual([]);
 });

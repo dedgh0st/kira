@@ -1,3 +1,4 @@
+import { definition, starterInfo, type Catalog, type Mutation } from "./report-templates.ts";
 import { canParent, entrySchema, preferences, type Entry, type Preferences } from "./workspace.ts";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
@@ -11,7 +12,7 @@ export function db() {
   const dir = path.resolve(/* turbopackIgnore: true */ process.env.KIRA_DATA || "data");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const sql = new DatabaseSync(path.join(dir, "kira.sqlite"));
-  if (Number(sql.prepare("PRAGMA user_version").get()?.user_version) > 2)
+  if (Number(sql.prepare("PRAGMA user_version").get()?.user_version) > 3)
     throw Error("Update Kira before opening this workspace");
   sql.exec(`
  PRAGMA busy_timeout=5000;
@@ -26,7 +27,9 @@ export function db() {
  CREATE TABLE IF NOT EXISTS templates(id TEXT PRIMARY KEY,body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS directory(id TEXT PRIMARY KEY,kind TEXT NOT NULL,name TEXT NOT NULL,parentId TEXT REFERENCES directory(id),notes TEXT NOT NULL,phase TEXT NOT NULL,assets TEXT NOT NULL,version INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS preferences(singleton INTEGER PRIMARY KEY CHECK(singleton=1),brand TEXT,accent TEXT,classification TEXT);
- PRAGMA user_version=2;
+ CREATE TABLE IF NOT EXISTS report_templates(id TEXT PRIMARY KEY,version INTEGER NOT NULL,body TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS report_defaults(mode TEXT PRIMARY KEY,id TEXT NOT NULL);
+ PRAGMA user_version=3;
  COMMIT;
  `);
   database = sql;
@@ -134,6 +137,7 @@ export function workspace() {
   const name = owner()?.name;
   const defaults = db().prepare("SELECT * FROM preferences").get();
   return {
+    catalog: reportCatalog(),
     owner: name,
     entries,
     preferences: preferences.parse({
@@ -198,5 +202,58 @@ export function editEntry(item: Entry, remove: boolean) {
       sql
         .prepare("INSERT INTO directory VALUES(?,?,?,?,?,?,?,1)")
         .run(id, kind, name, parentId, notes, phase, assets);
+  });
+}
+
+export function reportCatalog(): Catalog {
+  const custom = db()
+    .prepare("SELECT * FROM report_templates ORDER BY rowid DESC")
+    .all()
+    .map((row) => ({
+      id: String(row.id),
+      version: Number(row.version),
+      data: definition.parse(JSON.parse(String(row.body))),
+    }));
+  const defaults = { Pentest: "pentest", Bounty: "bounty" };
+  for (const row of db().prepare("SELECT * FROM report_defaults").all()) {
+    if (row.mode === "Pentest" || row.mode === "Bounty") defaults[row.mode] = String(row.id);
+  }
+  return { custom, defaults };
+}
+export function editReportTemplate(input: Mutation) {
+  return atomic(() => {
+    const sql = db();
+    const { id, version, op } = input;
+    const builtin = starterInfo.find((s) => s.id === id);
+    const row = sql
+      .prepare(
+        "SELECT version,json_extract(body,'$.mode') AS mode FROM report_templates WHERE id=?",
+      )
+      .get(id);
+    if ((row?.version ?? 0) !== version || (!row && !builtin && op !== "save"))
+      return "Template changed in another tab. Reload and try again.";
+    if (op === "default") {
+      const mode = builtin?.mode ?? row?.mode;
+      if (mode !== "Pentest" && mode !== "Bounty") return "Unknown template.";
+      sql.prepare("INSERT OR REPLACE INTO report_defaults(mode,id) VALUES(?,?)").run(mode, id);
+    } else if (op === "delete") {
+      sql.prepare("DELETE FROM report_defaults WHERE id=?").run(id);
+      sql.prepare("DELETE FROM report_templates WHERE id=?").run(id);
+    } else {
+      const data = input.data;
+      if (row && row.mode !== data.mode) return "Choose the report type when creating a template.";
+      const names = sql
+        .prepare("SELECT json_extract(body,'$.name') AS name FROM report_templates WHERE id<>?")
+        .all(id);
+      if (
+        [...starterInfo, ...names].some(
+          (t) => String(t.name).toLowerCase() === data.name.toLowerCase(),
+        )
+      )
+        return "That template name is already in use.";
+      sql
+        .prepare("INSERT OR REPLACE INTO report_templates(id,version,body) VALUES(?,?,?)")
+        .run(id, version + 1, JSON.stringify(data));
+    }
   });
 }

@@ -27,17 +27,20 @@ import { send, message } from "@/lib/client";
 import { Brand } from "./ui/common";
 import { Button } from "./ui/button";
 import { pages, sections, Commands, type Page } from "./commands";
-import { NewReport, EntryForm, Settings, starters } from "./workspace-forms";
+import { NewReport, EntryForm, Settings } from "./workspace-forms";
 import { Reports, Directory, Tracker } from "./workspace-lists";
 import { Dashboard } from "./dashboard";
+import Templates from "./templates";
+import { builtins, type Catalog } from "@/lib/report-templates";
 import Editor from "./editor";
 import Library from "./library";
 
 type Dialog =
   | { type: "entry"; kind: Kind; item?: Entry }
-  | { type: "create"; starter: number }
+  | { type: "create"; starter: string }
   | { type: "library" | "commands" };
 type Props = {
+  catalog: Catalog;
   entries: Entry[];
   records: RecordData[];
   prefs: Preferences;
@@ -46,7 +49,14 @@ type Props = {
 };
 const destinations = { Client: "Clients", Project: "Projects", Engagement: "Engagements" } as const;
 
-export default function Workspace({ entries, records, prefs, refresh, illustration }: Props) {
+export default function Workspace({
+  catalog,
+  entries,
+  records,
+  prefs,
+  refresh,
+  illustration,
+}: Props) {
   const [page, setPage] = useState<Page>("Dashboard"),
     [scope, setScope] = useState<string>(),
     [status, filter] = useState(""),
@@ -88,7 +98,8 @@ export default function Workspace({ entries, records, prefs, refresh, illustrati
     setActive({ id, finding, key: crypto.randomUUID() });
     window.scrollTo(0, 0);
   }
-  function newReport(starter = 0) {
+  const presets = [...builtins(prefs), ...catalog.custom];
+  function newReport(starter = catalog.defaults.Pentest) {
     show({ type: "create", starter });
   }
   async function submit(action: string, data: unknown) {
@@ -131,7 +142,11 @@ export default function Workspace({ entries, records, prefs, refresh, illustrati
   useEffect(() => {
     if (record || dialog) return;
     function search(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (
+        !document.querySelector("dialog[open]") &&
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "k"
+      ) {
         e.preventDefault();
         show({ type: "commands" });
       }
@@ -406,6 +421,14 @@ export default function Workspace({ entries, records, prefs, refresh, illustrati
           {page === "Settings" && (
             <Settings initial={prefs} save={(p) => submit("preferences", p)} />
           )}
+          {page === "Report templates" && (
+            <Templates
+              presets={presets}
+              defaults={catalog.defaults}
+              usePreset={newReport}
+              save={(input) => submit("report-template", input)}
+            />
+          )}
           {page === "Library" && (
             <div className="stack">
               <section className="panel row wrap spread">
@@ -418,22 +441,16 @@ export default function Workspace({ entries, records, prefs, refresh, illustrati
                   Finding library
                 </Button>
               </section>
-              <h2>Report templates</h2>
-              <div className="starter-grid">
-                {starters.map((item, i) => (
-                  <button
-                    className="mode panel"
-                    key={item.name}
-                    type="button"
-                    onClick={() => newReport(i)}
-                  >
-                    <FileText />
-                    <strong>{item.name}</strong>
-                    <p>{item.description}</p>
-                    <small>{item.cover} cover</small>
-                  </button>
-                ))}
-              </div>
+              <section className="panel row wrap spread">
+                <div>
+                  <h2>Report templates</h2>
+                  <p>Manage reusable report designs and defaults.</p>
+                </div>
+                <Button variant="outline" onClick={() => navigate("Report templates")}>
+                  <FileText />
+                  Manage templates
+                </Button>
+              </section>
             </div>
           )}
         </div>
@@ -443,6 +460,8 @@ export default function Workspace({ entries, records, prefs, refresh, illustrati
           prefs={prefs}
           folder={folder?.id}
           entries={entries}
+          presets={presets}
+          defaults={catalog.defaults}
           starter={dialog.starter}
           open={save}
           close={close}

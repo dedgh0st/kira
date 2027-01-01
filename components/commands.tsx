@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Archive,
+  PanelsTopLeft,
   BookOpen,
   Building2,
   FileText,
@@ -27,6 +28,7 @@ export const pages = {
   Reports: FileText,
   Findings: ShieldAlert,
   Library: BookOpen,
+  "Report templates": PanelsTopLeft,
   Archive,
   Settings: Settings2,
 };

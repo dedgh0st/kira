@@ -152,6 +152,7 @@ export type RecordData = {
   archived: boolean;
 };
 export type State = {
+  catalog?: import("./report-templates").Catalog;
   setup: boolean;
   owner?: string;
   records?: RecordData[];
