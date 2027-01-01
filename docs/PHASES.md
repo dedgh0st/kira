@@ -26,14 +26,44 @@ Branch `rewrite/solo` memakai nomor fase untuk mengurutkan pekerjaan. [Backlog a
 
 **Verifikasi lokal.** Node 24.22.3, pnpm 11.25.0, Next.js 16.5.3, Linux x64. Pengujian memakai data sintetis dan Playwright desktop serta viewport ponsel. Chromium dan WebKit menjalankan alur lengkap. Verifikasi clipboard sistem terbatas pada Chromium. Uji tambahan mencakup dekripsi dengan CLI age serta startup, backup dan restart di container tanpa jaringan menggunakan hasil build standalone lokal. Build Dockerfile dari awal di lingkungan ini terhenti saat Corepack mengunduh pnpm. Perangkat fisik, Safari asli dan pengolah kata desktop belum diuji.
 
-## Usulan sesudah fase 7
+## Rencana sesudah fase 7
 
-Nomor berikut membantu perencanaan. Urutan dan cakupan masih bisa diubah pemilik.
+Fase 8–10 masih berupa usulan. Fase 11 dan 12 sudah masuk rencana pengembangan.
 
-| Fase | Fokus | Hasil yang diusulkan |
+| Fase | Fokus | Target |
 | --- | --- | --- |
 | 8 | Review dan QA | Tautkan setiap masalah ke kolom terkait, tinjau perubahan antarversi per ID temuan dan bandingkan hasil retest dengan versi acuan. |
 | 9 | Finding Library | Kategori, pencarian, impor dan ekspor templat temuan dengan kontrol agar aset serta bukti klien tetap terpisah. |
 | 10 | Kesiapan rilis pribadi | Uji beban dokumen dan gambar, kompatibilitas ekspor pada aplikasi desktop, latihan upgrade dan rollback, pemeriksaan lisensi dependensi. |
+| 11 | Poles UI | Rapikan detail visual, interaksi dan animasi Framer Motion di seluruh aplikasi. |
+| 12 | Dokumentasi Mintlify | Panduan pengguna dan operator, diagram arsitektur, instalasi hingga monitoring. |
 
-Publikasi rilis, lisensi proyek dan integrasi situs pribadi tetap keputusan terpisah.
+## Fase 11 · Poles UI
+
+Pertahankan alur kerja dan identitas visual Kira. Mulai dari tangkapan layar sebelum perubahan agar tiap perbaikan bisa dibandingkan.
+
+| Bagian | Pekerjaan | Kriteria selesai |
+| --- | --- | --- |
+| 11A · Ikon dan tata letak | Audit posisi, ukuran, ketebalan garis dan jarak ikon terhadap teks di sidebar, tombol, input, toolbar dan dialog. | Ikon sejajar secara visual dengan label, tombol ikon punya nama yang terbaca oleh pembaca layar dan area klik minimal 24 × 24 piksel CSS. |
+| 11B · Detail komponen | Selaraskan tipografi, spasi, warna, border, tooltip serta tampilan fokus, hover, aktif, nonaktif, memuat, kosong dan gagal. | Label panjang tetap terbaca. Pergantian status autosave dan pesan validasi tidak menggeser kontrol utama. |
+| 11C · Framer Motion | Tambahkan transisi singkat pada dialog, panel, tab, pengurutan item dan umpan balik aksi. Hormati `prefers-reduced-motion`. | Mode gerakan terbatas menghilangkan animasi nonesensial. Fokus keyboard, posisi kursor, drag dan koordinat sensor Evidence Studio tetap akurat. |
+| 11D · Regresi visual | Bandingkan dashboard, editor, Evidence Studio, template builder, review dan Settings di desktop, tablet dan ponsel. | Periksa Chromium dan WebKit, navigasi keyboard dan zoom 200%. Catat hasil sebelum dan sesudah dengan data sintetis. |
+
+## Fase 12 · Dokumentasi Mintlify
+
+Susun halaman MDX di repo agar perubahan panduan bisa ditinjau bersama perubahan aplikasi. Sediakan jalur baca terpisah untuk pengguna dan pengelola instalasi. Gunakan contoh sintetis. Untuk cloud dan Kubernetes, pertahankan satu proses Kira yang menulis ke satu database SQLite.
+
+| Bagian | Isi dan contoh yang harus tersedia |
+| --- | --- |
+| 12A · Mintlify dan panduan pengguna | Konfigurasi `docs.json`, navigasi, pencarian, pratinjau lokal dan panduan dari setup pemilik sampai ekspor laporan pentest atau bounty. Gunakan screenshot hasil fase 11. |
+| 12B · Arsitektur | Diagram Mermaid untuk komponen, batas kepercayaan dan aliran data. Tunjukkan bahwa hanya PNG hasil edit yang meninggalkan browser setelah Apply, lalu alur autosave, finalisasi dan ekspor. |
+| 12C · Instalasi dan deployment | Prasyarat Node.js dan pnpm, instalasi lokal, Docker Compose, konfigurasi, volume, pemeriksaan kesehatan, upgrade, rollback dan pemecahan masalah. |
+| 12D · Keamanan | Model ancaman, akses pemilik, sesi, pemulihan akun, redaksi bukti, retensi, TLS, penyimpanan rahasia dan respons jika data sensitif terlanjur dibagikan. |
+| 12E · Database | ERD SQLite, relasi draf, gambar dan versi final, migrasi skema, backup terenkripsi, verifikasi integritas dan latihan restore ke direktori kosong. |
+| 12F · Cloud deployment | Contoh satu VM dengan akses privat, firewall, reverse proxy, HTTPS, disk persisten terenkripsi dan backup di lokasi terpisah. Jelaskan risiko sebelum membuka akses jarak jauh. |
+| 12G · Kubernetes | Contoh manifest dengan satu replika, strategi `Recreate`, PVC dengan penguncian berkas yang kompatibel dengan SQLite, konfigurasi, Secret, pemeriksaan kesiapan dan kesehatan serta batas sumber daya. Uji persistensi setelah penggantian Pod. |
+| 12H · Monitoring | Pantau ketersediaan, latensi, error, kapasitas disk dan umur backup. Sertakan contoh dashboard, aturan peringatan dan langkah penanganan. Jauhkan isi laporan, identitas klien, bukti dan token dari log serta label metrik. |
+
+**Kriteria selesai.** Jalankan pratinjau Mintlify, validasi tautan dan diagram, lalu ikuti panduan dari instalasi bersih sampai restore. Uji contoh deployment dan simulasi satu gangguan untuk membuktikan peringatan bekerja. Cantumkan versi yang diuji, prasyarat dan batas dukungan tiap lingkungan. Tandai contoh yang belum terverifikasi.
+
+Keputusan tentang publikasi dokumentasi, penyediaan infrastruktur cloud, rilis aplikasi, lisensi proyek dan integrasi situs pribadi diambil terpisah.
