@@ -24,8 +24,13 @@ import {
 import { type Body, editorContent, safeLink, body } from "@/lib/rich";
 import { Button } from "./ui/button";
 
-export type RichProps = { name: string; value: Body; update: (value: Body) => void };
-export default function RichField({ name, value, update }: RichProps) {
+export type RichProps = {
+  reviewKey?: string;
+  name: string;
+  value: Body;
+  update: (value: Body) => void;
+};
+export default function RichField({ reviewKey, name, value, update }: RichProps) {
   const label = useId();
   const [link, show] = useState<string>();
   const [problem, notice] = useState("");
@@ -46,6 +51,7 @@ export default function RichField({ name, value, update }: RichProps) {
     editorProps: {
       attributes: {
         role: "textbox",
+        "data-review": reviewKey ?? "",
         "aria-multiline": "true",
         "aria-label": name,
         spellcheck: "false",

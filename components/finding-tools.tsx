@@ -114,6 +114,7 @@ export function Scoring({ f, change }: Props) {
       </div>
       <input
         aria-label="CVSS 3.1 or 4.0 base vector (optional)"
+        data-review="vector"
         value={f.vector}
         placeholder="Paste a CVSS 3.1 or 4.0 vector"
         maxLength={256}
@@ -152,6 +153,7 @@ export function Identity({ d, f, change }: { d: Report } & Props) {
         <label>
           Finding ID
           <input
+            data-review="code"
             value={f.code}
             maxLength={40}
             placeholder="Automatic · F1, F2, …"
@@ -170,6 +172,7 @@ export function Identity({ d, f, change }: { d: Report } & Props) {
         ) && <small role="alert">This ID is already used in this report.</small>}
       <div>
         <Field
+          reviewKey="asset"
           name="Affected assets or endpoints"
           rows={2}
           value={f.asset}
@@ -178,6 +181,7 @@ export function Identity({ d, f, change }: { d: Report } & Props) {
         {f.extraAssets.map((value, i) => (
           <div className="row" key={"asset" + i}>
             <input
+              data-review={"asset-" + i}
               aria-label={"Affected asset " + (i + 2)}
               value={value}
               maxLength={2048}
@@ -343,7 +347,11 @@ export function Classification({ f, change }: Props) {
           {(["likelihood", "businessImpact"] as const).map((key) => (
             <label key={key}>
               {key === "likelihood" ? "Likelihood" : "Business impact"}
-              <select value={f[key]} onChange={(e) => change({ [key]: e.target.value })}>
+              <select
+                data-review={key}
+                value={f[key]}
+                onChange={(e) => change({ [key]: e.target.value })}
+              >
                 <option value="">Not assessed</option>
                 {axes.map((value) => (
                   <option key={value}>{value}</option>

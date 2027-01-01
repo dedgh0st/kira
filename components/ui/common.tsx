@@ -13,10 +13,12 @@ export function Brand() {
 }
 export function Modal({
   title,
+  className,
   close,
   children,
 }: {
   title: string;
+  className?: string;
   close: () => void;
   children: ReactNode;
 }) {
@@ -26,6 +28,7 @@ export function Modal({
   }, []);
   return (
     <dialog
+      className={className}
       ref={ref}
       aria-label={title}
       onCancel={(e) => {
@@ -47,12 +50,14 @@ export function Field({
   name,
   value,
   update,
+  reviewKey,
   rows,
   placeholder,
 }: {
   name: string;
   value: string;
   update: (v: string) => void;
+  reviewKey?: string;
   rows?: number;
   placeholder?: string;
 }) {
@@ -62,6 +67,7 @@ export function Field({
       {name}
       {rows ? (
         <textarea
+          data-review={reviewKey}
           id={id}
           rows={rows}
           value={value}
@@ -70,6 +76,7 @@ export function Field({
         />
       ) : (
         <input
+          data-review={reviewKey}
           id={id}
           value={value}
           placeholder={placeholder}

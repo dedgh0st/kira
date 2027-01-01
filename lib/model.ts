@@ -38,6 +38,7 @@ export const finding = z.object({
     .array(
       z.object({
         date: z.iso.date(),
+        baseline: z.int().positive().optional(),
         status: z.enum(["Fixed", "Partial", "Open", "Unverified"]),
         notes: text,
       }),
@@ -214,73 +215,142 @@ export function rating(f: Finding) {
   const s = score(f.vector);
   return s ? s.level + " · " + s.value : f.severity;
 }
+export type ReviewTarget = {
+  field: string;
+  design?: boolean;
+  findingId?: string;
+};
+export type ReviewIssue = ReviewTarget & {
+  message: string;
+  context?: string;
+  warning: boolean;
+};
 export function check(source: Report) {
   const doc = resolveReport(source);
-  const errors: string[] = [],
-    warnings: string[] = [];
-  const need = (s: Body, label: string) => {
-    if (!plain(s).trim()) errors.push(label);
-  };
-  need(doc.title, "Report title");
-  if (doc.mode === "Pentest") {
-    need(doc.client, "Client name");
-    need(doc.summary, "Executive summary");
-    need(doc.scope, "Assessment scope");
-    if (!doc.period) warnings.push("Testing period is missing");
-  } else if (!doc.findings.length) errors.push("At least one finding");
-  for (const item of doc.layout ?? []) {
-    if (!item.hidden && !item.title.trim()) errors.push("Section title missing");
+  const issues: ReviewIssue[] = [];
+  function issue(target: ReviewTarget, message: string, warning = false, context?: string) {
+    issues.push({ ...target, message, warning, context });
   }
-  const searchable = [
-    doc.title,
-    doc.author,
-    doc.brand,
-    doc.client,
-    doc.classification,
-    doc.header,
-    doc.footer,
-    doc.watermark,
-    doc.coverTitle,
-    doc.subtitle,
-    doc.confidentiality,
-    findingLabel(doc),
-    doc.documentId,
-    ...(doc.control ? [doc.reviewedBy, doc.revisionNote] : []),
-    ...sections(doc).flatMap(([k, v]) => [k, plain(v)]),
-    ...doc.findings.flatMap((f) => [
-      f.title,
-      ...details(f).map(([, v]) => plain(v)),
-      ...f.pictures.map((p) => p.caption),
-    ]),
-  ].join("\n");
-  if (/\{\{[^}]+\}\}|\[TODO\]/i.test(searchable)) errors.push("Unresolved placeholder");
-  if (/(?:password|authorization|api[_-]?key)\s*[:=]\s*[^\s]{5,}/i.test(searchable))
-    warnings.push("Check for sensitive text");
+  function need(value: Body, message: string, target: ReviewTarget) {
+    if (!plain(value).trim()) issue(target, message);
+  }
+  function scan(value: Body | undefined, context: string, target: ReviewTarget) {
+    if (!value) return;
+    const text = plain(value);
+    if (/\{\{[^}]+\}\}|\[TODO\]/i.test(text))
+      issue(target, "Unresolved placeholder", false, context);
+    if (/(?:password|authorization|api[_-]?key)\s*[:=]\s*[^\s]{5,}/i.test(text))
+      issue(target, "Check for sensitive text", true, context);
+  }
+  need(doc.title, "Report title", { field: "title" });
+  if (doc.mode === "Pentest") {
+    need(doc.client, "Client name", { field: "client" });
+    need(doc.summary, "Executive summary", { field: "summary" });
+    need(doc.scope, "Assessment scope", { field: "scope" });
+    if (!doc.period.trim())
+      issue(
+        plan(doc).find((s) => s.key === "period")?.hidden
+          ? { design: true, field: "visibility-period" }
+          : { field: "period" },
+        "Testing period is missing",
+        true,
+      );
+  } else if (!doc.findings.length) issue({ field: "add" }, "At least one finding");
+  scan(doc.title, "Report title", { field: "title" });
+  scan(doc.author, "Author", { field: "author" });
+  scan(doc.client, doc.mode === "Pentest" ? "Client" : "Program", { field: "client" });
+  for (const [field, label] of [
+    ["brand", "Company or studio"],
+    ["classification", "Classification"],
+    ["header", "Header"],
+    ["footer", "Footer"],
+    ["watermark", "Watermark"],
+    ["coverTitle", "Cover title"],
+    ["subtitle", "Subtitle"],
+    ["confidentiality", "Confidentiality notice"],
+    ["documentId", "Document ID"],
+    ["reviewedBy", "Reviewed by"],
+    ["revisionNote", "Revision note"],
+  ] as const) {
+    if (!doc.control && (field === "reviewedBy" || field === "revisionNote")) continue;
+    scan(doc[field], label, { design: true, field });
+  }
+  plan(doc).forEach((s, index) => {
+    if (s.hidden) return;
+    const target = { design: true, field: "section-" + s.key };
+    const label = "Section " + (index + 1);
+    if (!s.title.trim()) issue(target, "Section title missing", false, label);
+    scan(s.title, label + " title", target);
+    if (s.key !== "findings") {
+      const value = Object.hasOwn(sectionNames, s.key)
+        ? doc[s.key as Exclude<SectionKey, "findings">]
+        : s.body;
+      scan(value, label + " text", { field: s.key });
+    }
+  });
   const codes = new Set<string>();
   doc.findings.forEach((f, i) => {
     const label = "F" + (i + 1) + " · ";
-    need(f.title, label + "Title");
-    need(assets(f).join("\n"), label + "Affected asset");
+    const at = (field: string) => ({ findingId: f.id, field });
+    need(f.title, label + "Title", at("title"));
+    need(assets(f).join("\n"), label + "Affected asset", at("asset"));
     const code = reference(f, i).toUpperCase();
-    if (!/^[A-Z0-9][A-Z0-9._-]*$/.test(code)) errors.push(label + "Invalid finding ID");
-    if (codes.has(code)) errors.push(label + "Duplicate finding ID");
+    if (!/^[A-Z0-9][A-Z0-9._-]*$/.test(code)) issue(at("code"), label + "Invalid finding ID");
+    if (codes.has(code)) issue(at("code"), label + "Duplicate finding ID");
     codes.add(code);
     if (!!f.likelihood !== !!f.businessImpact)
-      warnings.push(label + "Risk matrix requires both likelihood and business impact");
-    need(f.description, label + "Description");
-    need(f.impact, label + "Impact");
-    if (doc.mode === "Pentest") need(f.remediation, label + "Remediation");
-    else need(f.steps, label + "Steps to reproduce");
-    if (f.vector && !score(f.vector)) errors.push(label + "Invalid CVSS base vector");
-    if (!f.vector && f.severity === "Unrated") warnings.push(label + "No severity assigned");
+      issue(
+        at(f.likelihood ? "businessImpact" : "likelihood"),
+        label + "Risk matrix requires both likelihood and business impact",
+        true,
+      );
+    need(f.description, label + "Description", at("description"));
+    need(f.impact, label + "Impact", at("impact"));
+    if (doc.mode === "Pentest") need(f.remediation, label + "Remediation", at("remediation"));
+    else need(f.steps, label + "Steps to reproduce", at("steps"));
+    if (f.vector && !score(f.vector)) issue(at("vector"), label + "Invalid CVSS base vector");
+    if (!f.vector && f.severity === "Unrated")
+      issue(at("severity"), label + "No severity assigned", true);
+    for (const [field, name] of [
+      ["title", "Title"],
+      ["asset", "Affected asset"],
+      ["code", "Finding ID"],
+      ["priority", "Business priority"],
+      ["vector", "CVSS vector"],
+      ["description", "Description"],
+      ["steps", "Steps to reproduce"],
+      ["expected", "Expected behavior"],
+      ["actual", "Actual behavior"],
+      ["impact", "Impact"],
+      ["remediation", "Remediation"],
+      ["refs", "References"],
+    ] as const)
+      scan(f[field], label + name, at(field));
+    f.extraAssets.forEach((v, j) => {
+      scan(v, label + "Asset " + (j + 2), at("asset-" + j));
+    });
+    f.retests.forEach((t, j) => {
+      scan(t.notes, label + "Retest " + (j + 1), at("notes-" + j));
+    });
     f.pictures.forEach((p, j) => {
       const item = label + "Image " + (j + 1);
-      if (!p.reviewed) errors.push(item + " needs a privacy review");
-      if (!p.caption.trim()) warnings.push(item + " has no caption");
-      if (p.pixelated) warnings.push(item + " uses pixelation or blur. Check for visible secrets.");
+      const caption = at("caption-" + p.id);
+      scan(p.caption, item + " caption", caption);
+      if (!p.reviewed) issue(at("privacy-" + p.id), item + " needs a privacy review");
+      if (!p.caption.trim()) issue(caption, item + " has no caption", true);
+      if (p.pixelated)
+        issue(
+          at("view-" + p.id),
+          item + " uses pixelation or blur. Check for visible secrets.",
+          true,
+        );
     });
   });
-  return { errors, warnings };
+  return {
+    issues,
+    errors: issues.filter((x) => !x.warning).map((x) => x.message),
+    warnings: issues.filter((x) => x.warning).map((x) => x.message),
+  };
 }
 export function plan(d: Report) {
   return d.layout ?? outline(d.mode);
@@ -344,7 +414,7 @@ export function details(f: Finding) {
     ["Remediation", f.remediation],
     ["References", f.refs],
     ...f.retests.map((t): [string, string] => [
-      "Retest · " + t.date + " · " + t.status,
+      "Retest · " + t.date + " · " + t.status + (t.baseline ? " · Against v" + t.baseline : ""),
       t.notes || "—",
     ]),
   ];

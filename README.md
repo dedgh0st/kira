@@ -68,6 +68,14 @@ In **Related findings**, select another finding in the same report. References p
 6. Wait for **Saved** before leaving. On a revision conflict, copy your edits before reloading. Review the generated files under **Review & export**. Plain text fields preserve line breaks. The Markdown export uses relative image links inside a ZIP. Check the destination program's formatting and upload the attachments manually.
 7. A final version stores its PDF, DOCX and ZIP together. Subsequent saves create a working revision. Version numbers follow draft saves and can skip numbers. Final versions remain available in the editor. Archive hides a report from active lists.
 
+## Review and retests
+
+1. Open **Review & export**. Select an issue to focus the relevant field, image control or design setting. Resolve the required items and inspect warnings before confirming the review. Sensitive-text checks use simple patterns and can miss secrets. Inspect the exported files and images yourself.
+2. Once you have a final version, choose **Compare versions**. Pick a final version as the **Baseline** and compare it with the current report or a newer final. Open **Report & design** for document changes. Filter the findings by change type or choose **Retested** to see changes to retest entries. Kira matches findings by their internal IDs, even after renaming or reordering. The comparison shows stored fields, including template variables before substitution. Use the exported files to check pagination and rendered values.
+3. To record a result, open **Compare & retest** in a finding. Choose the baseline, compare it with the current report and select **Retest against v…**. The finding must exist on both sides. Set the result and notes, then wait for **Saved**. **Against v…** reopens the comparison. **Add retest** creates an entry without a baseline. Neither action changes the tracking status. Bounty submission text omits retests.
+
+Only the signed-in owner can retrieve final snapshots. Kira checks the report, version and finding ID when saving a linked retest. The optional baseline is part of the existing report JSON and requires no database migration. Older builds can drop the link when saving the draft. [Back up the workspace](#backup-and-restore) before rolling back.
+
 ## Finding intelligence
 
 - **Generate ID** creates a report-local ID in the form `KIRA-YYYY-001`. You can edit it. Custom IDs stay with findings when reordered. If left blank, positional labels (F1, F2, …) follow the current order. Finalization checks for duplicates without exposing internal UUIDs.

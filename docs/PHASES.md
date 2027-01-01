@@ -26,13 +26,22 @@ Branch `rewrite/solo` memakai nomor fase untuk mengurutkan pekerjaan. [Backlog a
 
 **Verifikasi lokal.** Node 24.22.3, pnpm 11.25.0, Next.js 16.5.3, Linux x64. Pengujian memakai data sintetis dan Playwright desktop serta viewport ponsel. Chromium dan WebKit menjalankan alur lengkap. Verifikasi clipboard sistem terbatas pada Chromium. Uji tambahan mencakup dekripsi dengan CLI age serta startup, backup dan restart di container tanpa jaringan menggunakan hasil build standalone lokal. Build Dockerfile dari awal di lingkungan ini terhenti saat Corepack mengunduh pnpm. Perangkat fisik, Safari asli dan pengolah kata desktop belum diuji.
 
-## Rencana sesudah fase 7
+## Fase 8 · Review dan QA
 
-Fase 8–10 masih berupa usulan. Fase 11 dan 12 sudah masuk rencana pengembangan.
+| Bagian | Hasil implementasi | Cara memeriksa |
+| --- | --- | --- |
+| 8A · Review | Daftar masalah wajib dan peringatan di **Review & export**. Setiap item membuka kolom, pengaturan atau gambar terkait. | Kosongkan Impact, isi Footer dengan `{{unknown.variable}}` dan pilih setiap masalah. Periksa fokus keyboard dan tombol finalisasi. |
+| 8B · Perbandingan versi | **Compare versions** membandingkan versi final dengan laporan saat ini atau versi final yang lebih baru. Pencocokan memakai ID temuan yang tetap meski judul atau urutannya berubah. | Ubah isi, tambahkan dan hapus temuan. Bandingkan dua final lalu kembali ke draf. Periksa desain, gambar, filter dan riwayat retest. |
+| 8C · Retest | Hasil retest dapat ditautkan ke versi final dari temuan yang sama. Status temuan tetap bisa diatur sendiri. | Pilih **Retest against v…**, catat hasil, tunggu hingga tersimpan dan buka lagi lewat **Against v…**. Pastikan berkas final lama tetap sama. |
+
+**Batas perbandingan.** Kira membandingkan isi dan pengaturan yang disimpan, termasuk teks variabel sebelum ekspor. Periksa tata letak dan hasil substitusi variabel di berkas ekspor. Lihat [panduan review](../README.md#review-and-retests) untuk detail penyimpanan dan kompatibilitas.
+
+## Rencana sesudah fase 8
+
+Fase 9–10 masih berupa usulan. Fase 11 dan 12 sudah masuk rencana pengembangan.
 
 | Fase | Fokus | Target |
 | --- | --- | --- |
-| 8 | Review dan QA | Tautkan setiap masalah ke kolom terkait, tinjau perubahan antarversi per ID temuan dan bandingkan hasil retest dengan versi acuan. |
 | 9 | Finding Library | Kategori, pencarian, impor dan ekspor templat temuan dengan kontrol agar aset serta bukti klien tetap terpisah. |
 | 10 | Kesiapan rilis pribadi | Uji beban dokumen dan gambar, kompatibilitas ekspor pada aplikasi desktop, latihan upgrade dan rollback, pemeriksaan lisensi dependensi. |
 | 11 | Poles UI | Rapikan detail visual, interaksi dan animasi Framer Motion di seluruh aplikasi. |

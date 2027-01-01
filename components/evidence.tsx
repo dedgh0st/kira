@@ -215,6 +215,7 @@ export function Figures({
           <button
             type="button"
             className="figure-open"
+            data-review={"view-" + p.id}
             aria-label={"View " + figure(i)}
             onClick={() => view(i)}
           >
@@ -298,6 +299,7 @@ export function Figures({
             </Button>
           </div>
           <Field
+            reviewKey={"caption-" + p.id}
             name={figure(i)}
             value={p.caption}
             update={(caption) => patch(i, { caption })}
@@ -306,6 +308,7 @@ export function Figures({
           <label className="row">
             <input
               type="checkbox"
+              data-review={"privacy-" + p.id}
               checked={p.reviewed}
               onChange={(e) => patch(i, { reviewed: e.target.checked })}
             />

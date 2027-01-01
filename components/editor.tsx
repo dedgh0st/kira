@@ -15,12 +15,16 @@ import {
   Trash2,
   Download,
   History,
+  GitCompareArrows,
   ShieldCheck,
   Eye,
 } from "lucide-react";
+import { Comparison, ReviewChecks, useReviewFocus, type CompareOptions } from "./review";
+import { plain } from "@/lib/rich";
 import { Brand, Field, Modal } from "./ui/common";
 import { Button } from "./ui/button";
 import {
+  type ReviewTarget,
   type RecordData,
   type Finding,
   type Report,
@@ -142,6 +146,33 @@ export default function Editor({
     [warning, notify] = useState("");
   const [finals, freeze] = useState(record.finals),
     [preview, view] = useState(false);
+  const [comparison, compare] = useState<CompareOptions>();
+  const seek = useReviewFocus();
+  function jump(target: ReviewTarget) {
+    compare(undefined);
+    show(false);
+    notify("");
+    confirmReview(false);
+    focus(target.findingId ?? "");
+    designing(!!target.design);
+    seek(target);
+  }
+  function recordRetest(findingId: string, baseline?: number) {
+    const item = d.findings.find((x) => x.id === findingId);
+    if (!item) return;
+    const entry = {
+      date: new Date().toISOString().slice(0, 10),
+      status: "Unverified" as const,
+      notes: "",
+      baseline,
+    };
+    patch({
+      findings: d.findings.map((x) =>
+        x.id === findingId ? { ...x, retests: [...x.retests, entry] } : x,
+      ),
+    });
+    jump({ findingId, field: "result-" + item.retests.length });
+  }
   const [edit, studio] = useState<Queue>();
   const picker = useRef<HTMLInputElement>(null);
   const [library, browse] = useState(false);
@@ -177,7 +208,15 @@ export default function Editor({
     label: string,
     rows?: number,
   ) {
-    return <Field name={label} value={d[key]} update={(v) => patch({ [key]: v })} rows={rows} />;
+    return (
+      <Field
+        reviewKey={key}
+        name={label}
+        value={d[key]}
+        update={(v) => patch({ [key]: v })}
+        rows={rows}
+      />
+    );
   }
   function field(
     key:
@@ -196,11 +235,25 @@ export default function Editor({
     if (key !== "title" && key !== "priority")
       return (
         f && (
-          <Rich key={f.id + key} name={label} value={f[key]} update={(v) => change({ [key]: v })} />
+          <Rich
+            key={f.id + key}
+            reviewKey={key}
+            name={label}
+            value={f[key]}
+            update={(v) => change({ [key]: v })}
+          />
         )
       );
     return (
-      f && <Field name={label} value={f[key]} update={(v) => change({ [key]: v })} rows={rows} />
+      f && (
+        <Field
+          reviewKey={key}
+          name={label}
+          value={f[key]}
+          update={(v) => change({ [key]: v })}
+          rows={rows}
+        />
+      )
     );
   }
   function load(files: FileList) {
@@ -274,8 +327,8 @@ export default function Editor({
         reviewed: ack,
       });
       if (final) {
-        freeze([number.current, ...finals]);
         const result = await res.json();
+        freeze([number.current, ...finals]);
         remember([...history, result.revision]);
       } else await download(res);
     });
@@ -377,7 +430,13 @@ export default function Editor({
           Finding library
         </button>
         <div className="grow" />
-        <button type="button" onClick={() => show(true)}>
+        <button
+          type="button"
+          onClick={() => {
+            confirmReview(false);
+            show(true);
+          }}
+        >
           <History />
           Final versions · {finals.length}
         </button>
@@ -540,6 +599,7 @@ export default function Editor({
                     return (
                       <Rich
                         key={s.key}
+                        reviewKey={s.key}
                         name={s.title}
                         value={builtin ? d[key] : s.body}
                         update={(body) =>
@@ -559,7 +619,7 @@ export default function Editor({
                 </div>
                 <div className="row spread">
                   <h2>Findings</h2>
-                  <Button onClick={add}>
+                  <Button data-review="add" onClick={add}>
                     <Plus />
                     Add finding
                   </Button>
@@ -677,6 +737,7 @@ export default function Editor({
                     <label>
                       Severity
                       <select
+                        data-review="severity"
                         disabled={!!f.vector}
                         value={cvss?.level || f.severity}
                         onChange={(e) =>
@@ -696,7 +757,7 @@ export default function Editor({
                 <div className="panel stack">
                   {field("description", "Description", 4)}
                   {field("steps", "Steps to reproduce", 4)}
-                  {bounty && (
+                  {(bounty || plain(f.expected) || plain(f.actual)) && (
                     <div className="duo">
                       {field("expected", "Expected behavior", 3)}
                       {field("actual", "Actual behavior", 3)}
@@ -747,34 +808,48 @@ export default function Editor({
                   {field("refs", "References", 2)}
                 </div>
                 <div className="panel stack">
-                  <div className="row spread">
+                  <div className="row spread wrap">
                     <div>
                       <h2>Retest history</h2>
                       <small>
                         Record each check here. Set the current tracking status separately.
                       </small>
                     </div>
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        change({
-                          retests: [
-                            ...f.retests,
-                            {
-                              date: new Date().toISOString().slice(0, 10),
-                              status: "Unverified",
-                              notes: "",
-                            },
-                          ],
-                        })
-                      }
-                    >
-                      <Plus />
-                      Add retest
-                    </Button>
+                    <div className="row wrap">
+                      {!!finals.length && (
+                        <Button
+                          variant="outline"
+                          onClick={() => compare({ baseline: finals[0], findingId: f.id })}
+                        >
+                          <GitCompareArrows />
+                          Compare & retest
+                        </Button>
+                      )}
+                      <Button variant="outline" onClick={() => recordRetest(f.id)}>
+                        <Plus />
+                        Add retest
+                      </Button>
+                    </div>
                   </div>
                   {f.retests.map((t, i) => (
-                    <div className="stack" key={i.toString() + f.id}>
+                    <div className="stack retest-entry" key={i.toString() + f.id}>
+                      <div className="row spread wrap">
+                        <strong>Retest {i + 1}</strong>
+                        {t.baseline ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              if (t.baseline) compare({ baseline: t.baseline, findingId: f.id });
+                            }}
+                          >
+                            <GitCompareArrows />
+                            Against v{t.baseline}
+                          </Button>
+                        ) : (
+                          <small>No linked baseline</small>
+                        )}
+                      </div>
                       <div className="duo">
                         <label>
                           Date
@@ -794,6 +869,7 @@ export default function Editor({
                         <label>
                           Result
                           <select
+                            data-review={"result-" + i}
                             value={t.status}
                             onChange={(e) =>
                               change({
@@ -810,6 +886,7 @@ export default function Editor({
                         </label>
                       </div>
                       <Field
+                        reviewKey={"notes-" + i}
                         name="Notes"
                         rows={2}
                         value={t.notes}
@@ -830,7 +907,17 @@ export default function Editor({
       {edit && (
         <Session key={edit.index} queue={edit} close={close} advance={advance} apply={apply} />
       )}
-      {review && (
+      {comparison && (
+        <Comparison
+          current={d}
+          currentFinal={final ? version : undefined}
+          versions={history}
+          initial={comparison}
+          close={() => compare(undefined)}
+          retest={recordRetest}
+        />
+      )}
+      {review && !comparison && (
         <Modal
           title="Review & export"
           close={() => {
@@ -841,21 +928,17 @@ export default function Editor({
           }}
         >
           <div className="stack">
-            <div>
-              <strong>
-                {valid.errors.length ? "Required before finalizing" : "Ready for review"}
-              </strong>
-              {valid.errors.map((e) => (
-                <p key={e} className="issue">
-                  {e}
-                </p>
-              ))}
-              {valid.warnings.map((w) => (
-                <p key={w} className="note">
-                  {w}
-                </p>
-              ))}
-            </div>
+            <ReviewChecks issues={valid.issues} jump={jump} busy={busy} />
+            {!!finals.length && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => compare({ baseline: (final ? finals[1] : undefined) ?? finals[0] })}
+              >
+                <GitCompareArrows />
+                Compare versions
+              </Button>
+            )}
             <div>
               <strong>Download draft</strong>
               <div className="row wrap mt-2">
@@ -908,6 +991,7 @@ export default function Editor({
             {finals.map((v) => (
               <div className="row wrap" key={v}>
                 <strong>Final v{v}</strong>
+                <small>{history.find((r) => r.version === v)?.date}</small>
                 {formats.map((x) => (
                   <a key={x} href={`/api?action=download&id=${d.id}&version=${v}&format=${x}`}>
                     {x.toUpperCase()}

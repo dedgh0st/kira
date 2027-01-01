@@ -32,3 +32,9 @@ export async function download(response: Response) {
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+
+export async function loadSnapshot(id: string, version: number, signal: AbortSignal) {
+  const query = new URLSearchParams({ action: "snapshot", id, version: String(version) });
+  const res = await checked(await fetch("/api?" + query, { cache: "no-store", signal }));
+  return res.json() as Promise<import("./model").Report>;
+}

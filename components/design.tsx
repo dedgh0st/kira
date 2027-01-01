@@ -104,6 +104,7 @@ export default function Design({
           ))}
         </div>
         <VariableField
+          reviewKey="coverTitle"
           name="Cover title"
           max={140}
           placeholder="Use report title"
@@ -111,6 +112,7 @@ export default function Design({
           update={(coverTitle) => patch({ coverTitle })}
         />
         <VariableField
+          reviewKey="subtitle"
           name="Subtitle"
           max={180}
           placeholder="Optional cover subtitle"
@@ -118,8 +120,14 @@ export default function Design({
           update={(subtitle) => patch({ subtitle })}
         />
         <div className="duo">
-          <Field name="Company or studio" value={d.brand} update={(brand) => patch({ brand })} />
           <Field
+            reviewKey="brand"
+            name="Company or studio"
+            value={d.brand}
+            update={(brand) => patch({ brand })}
+          />
+          <Field
+            reviewKey="classification"
             name="Classification"
             value={d.classification}
             update={(classification) => patch({ classification })}
@@ -183,6 +191,7 @@ export default function Design({
         <h2>Page details</h2>
         <small>For PDF and Word. Leave a field blank to hide its text.</small>
         <VariableField
+          reviewKey="header"
           name="Header"
           max={90}
           value={d.header ?? ""}
@@ -190,6 +199,7 @@ export default function Design({
           update={(header) => patch({ header })}
         />
         <VariableField
+          reviewKey="footer"
           name="Footer"
           max={90}
           value={d.footer ?? ""}
@@ -203,6 +213,7 @@ export default function Design({
           Watermark
           <input
             maxLength={36}
+            data-review="watermark"
             value={d.watermark}
             onChange={(e) => patch({ watermark: e.target.value })}
             placeholder="e.g. INTERNAL"
@@ -228,6 +239,7 @@ export default function Design({
       <div className="panel stack">
         <h2>Document control</h2>
         <VariableField
+          reviewKey="confidentiality"
           name="Confidentiality notice"
           rows={3}
           max={700}
@@ -244,6 +256,7 @@ export default function Design({
             Document ID
             <input
               maxLength={48}
+              data-review="documentId"
               value={d.documentId}
               onChange={(e) => patch({ documentId: e.target.value })}
             />
@@ -263,6 +276,7 @@ export default function Design({
               Reviewed by
               <input
                 maxLength={80}
+                data-review="reviewedBy"
                 value={d.reviewedBy}
                 onChange={(e) => patch({ reviewedBy: e.target.value })}
               />
@@ -272,6 +286,7 @@ export default function Design({
               <textarea
                 rows={2}
                 maxLength={220}
+                data-review="revisionNote"
                 value={d.revisionNote}
                 onChange={(e) => patch({ revisionNote: e.target.value })}
               />
@@ -301,6 +316,7 @@ export default function Design({
               <input
                 aria-label={"Section " + (i + 1) + " title"}
                 maxLength={120}
+                data-review={"section-" + s.key}
                 value={s.title}
                 onChange={(e) => change(s.key, { title: e.target.value })}
               />
@@ -323,6 +339,7 @@ export default function Design({
               <button
                 type="button"
                 disabled={requiredSection(s.key, d.mode === "Bounty")}
+                data-review={"visibility-" + s.key}
                 title={(s.hidden ? "Show " : "Hide ") + s.title}
                 onClick={() => change(s.key, { hidden: !s.hidden })}
               >

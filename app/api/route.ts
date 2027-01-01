@@ -75,6 +75,21 @@ export function GET(r: NextRequest) {
         headers: { ...headers, "Content-Type": "image/png" },
       });
   }
+  if (action === "snapshot") {
+    if (!z.uuid().safeParse(id).success || !Number.isSafeInteger(version) || version < 1)
+      return fail("Choose a report and a final version.");
+    const row = db()
+      .prepare("SELECT doc FROM snapshots WHERE report=? AND version=?")
+      .get(id, version);
+    if (!row) return fail("Final version unavailable for this report.", 404);
+    try {
+      const doc = schema.parse(JSON.parse(String(row.doc)));
+      if (doc.id !== id) return fail("Invalid version.", 409);
+      return json(doc);
+    } catch {
+      return fail("Unable to read this final version.", 409);
+    }
+  }
   if (action === "download") {
     const parsed = z.enum(["pdf", "docx", "zip"]).safeParse(q.get("format"));
     if (!parsed.success) return fail("Unknown format");
@@ -244,7 +259,7 @@ export async function POST(r: NextRequest) {
       if (!row) return fail("Draft changed. Reload before exporting.", 409);
       const doc = schema.parse(JSON.parse(String(row.doc)));
       const final = action === "final";
-      if (final && (check(doc).errors.length || !input.reviewed))
+      if (final && (check(doc).errors.length || input.reviewed !== true))
         return fail("Complete the review first");
       const format = z.enum(["pdf", "docx", "zip"]).parse(input.format);
       const issuedOn = new Date().toISOString().slice(0, 10);

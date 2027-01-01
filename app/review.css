@@ -1,0 +1,212 @@
+.review-checks {
+  max-height: min(36dvh, 330px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.review-checks h3 {
+  position: sticky;
+  top: 0;
+  padding: 9px 12px;
+  background: #fff0ee;
+  color: #993f36;
+  font-weight: 610;
+  font-size: 13px;
+}
+.review-checks [data-warning="true"] h3 {
+  background: #fff7e6;
+  color: #8d5710;
+}
+.review-checks button {
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 13px;
+  border-bottom: 1px solid #edf1ef;
+}
+.review-checks button:focus-visible {
+  outline-offset: -3px;
+}
+.review-checks button:hover {
+  background: #f2f8f6;
+  color: var(--green);
+}
+.review-checks button svg {
+  color: var(--green);
+}
+.retest-entry {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.editor [data-review]:focus {
+  outline: 2px solid #169d85;
+  outline-offset: 3px;
+}
+dialog.comparison {
+  width: min(800px, 95vw);
+  padding: 0;
+  overflow: hidden;
+}
+.comparison > .row {
+  padding: 19px 24px 16px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.compare-body {
+  max-height: calc(90dvh - 69px);
+  overflow: auto;
+  padding: 18px 24px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.compare-body > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.compare-selectors {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 16px;
+  align-items: end;
+}
+.compare-selectors svg {
+  margin-bottom: 14px;
+  color: var(--green);
+}
+.compare-selectors select {
+  padding: 10px;
+}
+.compare-body .row select {
+  width: auto;
+  margin: 0;
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.compare-body h3 {
+  font-size: 16px;
+  font-weight: 620;
+}
+.comparison-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+[data-kind="Added"] {
+  --tone: #007765;
+  --tint: #e4f6ef;
+}
+[data-kind="Removed"] {
+  --tone: #a23f37;
+  --tint: #fff0ee;
+}
+[data-kind="Changed"] {
+  --tone: #305fa9;
+  --tint: #edf4ff;
+}
+[data-kind="Unchanged"] {
+  --tone: #546566;
+  --tint: #f2f5f4;
+}
+.comparison-counts button {
+  font-size: 13px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 10px 13px;
+  background: var(--tint);
+  border: 1px solid transparent;
+  color: var(--tone);
+  border-radius: 9px;
+  font-weight: 530;
+}
+.comparison-counts button:hover,
+.comparison-counts button[aria-pressed="true"] {
+  border-color: currentColor;
+}
+.comparison-counts strong {
+  font-size: 19px;
+}
+.diff-group {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.diff-group summary {
+  padding: 14px;
+  font-weight: 600;
+}
+.diff-group summary::marker {
+  color: var(--dim);
+}
+.diff-kind {
+  font-size: 11px;
+  color: var(--tone);
+  background: var(--tint);
+  margin: 0 8px 0 4px;
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+.diff-status {
+  border-top: 1px solid var(--line);
+  padding: 10px 14px;
+  color: var(--green);
+  font-size: 13px;
+}
+.change-row {
+  border-top: 1px solid var(--line);
+  padding: 13px 15px;
+  font-size: 13px;
+}
+.change-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 7px;
+}
+.change-pair > div {
+  background: #f5f6f6;
+  padding: 10px 12px;
+  border-radius: 7px;
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 260px;
+}
+.change-pair > div + div {
+  background: #eef8f4;
+}
+.change-pair small {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #50605d;
+  margin-bottom: 5px;
+}
+.change-pair img {
+  max-height: 170px;
+  object-fit: contain;
+  margin-bottom: 6px;
+}
+@media (max-width: 680px) {
+  .comparison > .row {
+    padding-inline: 16px;
+  }
+  .compare-body {
+    padding: 14px;
+  }
+  .compare-selectors,
+  .change-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .compare-selectors svg {
+    display: none;
+  }
+  .comparison-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .comparison-counts button {
+    padding: 6px 10px;
+  }
+}

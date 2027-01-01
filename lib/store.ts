@@ -124,6 +124,24 @@ function saveDraft(doc: Report, version: number, archived: boolean) {
   const owns = sql.prepare("SELECT 1 FROM pictures WHERE report=? AND id=?");
   if (doc.logo && !owns.get(doc.id, doc.logo)) return false;
   if (doc.findings.some((f) => f.pictures.some((p) => !owns.get(doc.id, p.id)))) return false;
+  // Only an issued version of this same finding can serve as a retest baseline.
+  const versions = new Map<number, Set<string>>();
+  for (const f of doc.findings) {
+    for (const { baseline } of f.retests) {
+      if (!baseline) continue;
+      if (baseline > version) return false;
+      if (!versions.has(baseline)) {
+        const row = sql
+          .prepare("SELECT doc FROM snapshots WHERE report=? AND version=?")
+          .get(doc.id, baseline);
+        if (!row) return false;
+        const snapshot = schema.parse(JSON.parse(String(row.doc)));
+        if (snapshot.id !== doc.id) return false;
+        versions.set(baseline, new Set(snapshot.findings.map((item) => item.id)));
+      }
+      if (!versions.get(baseline)?.has(f.id)) return false;
+    }
+  }
   const json = JSON.stringify(doc);
   if (version === 0)
     return !!sql

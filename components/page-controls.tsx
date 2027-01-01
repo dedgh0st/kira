@@ -11,6 +11,7 @@ export function VariableField({
   max,
   rows,
   placeholder,
+  reviewKey,
   compact = false,
 }: {
   name: string;
@@ -19,6 +20,7 @@ export function VariableField({
   max: number;
   rows?: number;
   placeholder?: string;
+  reviewKey?: string;
   compact?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null),
@@ -43,6 +45,7 @@ export function VariableField({
     });
   }
   const props = {
+    "data-review": reviewKey,
     "aria-label": name,
     maxLength: max,
     value,

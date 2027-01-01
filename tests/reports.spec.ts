@@ -1,3 +1,4 @@
+import { reviewFlow } from "./review-flow";
 import { maintenanceFlow } from "./maintenance-flow";
 import { templateFlow } from "./template-flow";
 import { studioFlow } from "./studio-flow";
@@ -152,6 +153,10 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   expect(events).toEqual([]);
   await button("Apply").click();
   await expect(label("Figure 1.1")).toBeVisible();
+  await button("Overview").click();
+  await button("Review & export").click();
+  await button("F1 · Image 1 needs a privacy review").click();
+  await expect(page.getByRole("checkbox")).toBeFocused();
   await label("Figure 1.1").fill("Masked test screenshot");
   await page.getByRole("checkbox").check();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -178,6 +183,11 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   const endpoint =
     "/api?action=download&id=" + record.doc.id + "&version=" + record.version + "&format=";
   const get = async (format: string) => (await page.request.get(endpoint + format)).body();
+  const unconfirmed = await page.request.post("/api?action=final&id=" + record.doc.id, {
+    headers: { "x-kira": "1" },
+    data: { version: record.version, format: "pdf", reviewed: "true" },
+  });
+  expect(unconfirmed.status()).toBe(400);
   const initial = await get("pdf");
   expect(initial.subarray(0, 4).toString()).toBe("%PDF");
   writeFileSync(testInfo.outputPath("report.pdf"), initial);
@@ -223,6 +233,8 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   await button("Preview").click();
   await expect(page.locator(".paper")).toContainText("First reviewed issue");
   await expect(page.locator(".paper")).toContainText("Second revision");
+  await reviewFlow(page, testInfo, request, record);
+  expect(initial.equals(await get("pdf"))).toBeTruthy();
   await button("All reports").click();
   await workspaceFlow(page, testInfo);
   await page.getByTitle("Sign out").click();
