@@ -76,6 +76,18 @@ In **Related findings**, select another finding in the same report. References p
 
 Only the signed-in owner can retrieve final snapshots. Kira checks the report, version and finding ID when saving a linked retest. The optional baseline is part of the existing report JSON and requires no database migration. Older builds can drop the link when saving the draft. [Back up the workspace](#backup-and-restore) before rolling back.
 
+## Finding library
+
+Open **Library → Finding library** from the workspace or **Finding library** in the report editor. To try it with synthetic data, save [example-findings.json](docs/example-findings.json) and choose **Import**.
+
+- **New template** saves a title, optional category (up to 64 characters), description, impact, remediation and references. Pick an existing category or type a new one. Older templates appear under **Uncategorized** without a database migration.
+- Search matches all the words you enter across titles, categories and the four text fields. Combine it with the category filter. Expand a row to read the text and link destinations.
+- **Insert** in the report editor creates an independent finding with a fresh ID. Enter assets, severity and evidence in the report. Category stays in the library. Editing or deleting the template leaves existing reports unchanged.
+- **Export** starts with the filtered results. Select up to 100 templates, check their contents and choose **Download JSON**. The file is unencrypted. Review all text and links for names, private URLs, tokens and other client information before sharing. Kira cannot identify every secret typed into free text.
+- **Import** previews the file locally. Only selected entries are submitted after confirmation. Changing the selection resets the confirmation. The server checks the file again and saves new entries in one transaction. A matching title in the same category is skipped, ignoring case and extra spaces. Duplicate pairs inside one file must be resolved before import.
+
+The portable format is UTF-8 JSON with `format` set to `kira.finding-library`, `version` set to `1` and a `templates` array of 1–100 entries. Each file is limited to 2 MiB. Use the example for plain text. Kira also preserves supported rich text and HTTP(S) links. Local IDs, tracking history, report fields, asset lists and evidence are excluded. Image nodes, data image URLs and common image markup are rejected. Keep a [workspace backup](#backup-and-restore) for a full restore.
+
 ## Finding intelligence
 
 - **Generate ID** creates a report-local ID in the form `KIRA-YYYY-001`. You can edit it. Custom IDs stay with findings when reordered. If left blank, positional labels (F1, F2, …) follow the current order. Finalization checks for duplicates without exposing internal UUIDs.

@@ -1,3 +1,4 @@
+import { libraryLimit } from "@/lib/finding-library";
 import { mutation, fileLimit } from "@/lib/report-templates";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -10,6 +11,9 @@ import {
   workspace,
   editEntry,
   editReportTemplate,
+  saveLibraryTemplate,
+  findingLibrary,
+  importLibrary,
   updatePreferences,
   db,
   digest,
@@ -20,7 +24,7 @@ import {
   save,
   storePicture,
 } from "@/lib/store";
-import { schema, check, template } from "@/lib/model";
+import { schema, check } from "@/lib/model";
 import { encryptedBackup } from "@/lib/backup";
 import { maintenanceInfo, retentionDays, setRetention, runIfDue, cleanup } from "@/lib/maintenance";
 import { render } from "@/lib/exports";
@@ -216,6 +220,10 @@ export async function POST(r: NextRequest) {
       const error = editReportTemplate(input);
       return error ? fail(error, 409) : json({ ok: true });
     }
+    if (action === "import-library") {
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(await limited(r, libraryLimit));
+      return json(importLibrary(text));
+    }
     const input = JSON.parse((await limited(r, 4 * 1024 * 1024)).toString());
     if (action === "directory" || action === "remove-entry") {
       const error = editEntry(entrySchema.parse(input), action === "remove-entry");
@@ -226,23 +234,11 @@ export async function POST(r: NextRequest) {
       return json({ ok: true });
     }
     if (action === "library" || action === "template" || action === "remove-template") {
-      if (action === "template") {
-        const item = template.parse(input);
-        if (!item.title.trim()) return fail("Template title required");
-        db()
-          .prepare(
-            "INSERT INTO templates VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body",
-          )
-          .run(item.id, JSON.stringify(item));
-      }
+      if (action === "template" && !saveLibraryTemplate(input))
+        return fail("A template with this title already exists in this category.", 409);
       if (action === "remove-template")
         db().prepare("DELETE FROM templates WHERE id=?").run(z.uuid().parse(input.id));
-      return json(
-        db()
-          .prepare("SELECT body FROM templates")
-          .all()
-          .map((row) => JSON.parse(String(row.body))),
-      );
+      return json(findingLibrary());
     }
     const version = z.int().nonnegative().parse(input.version);
     if (action === "save") {

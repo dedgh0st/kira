@@ -1,0 +1,208 @@
+dialog.finding-library[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(830px, 94vw);
+  padding: 0;
+  overflow: hidden;
+}
+.finding-library > .row {
+  padding: 19px 24px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.library-body {
+  padding: 20px 24px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.library-body > * {
+  flex-shrink: 0;
+}
+.library-actions .row,
+.library-entry > .row {
+  gap: 7px;
+}
+.library-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 32%);
+  align-items: center;
+}
+.library-fields select,
+.library-fields .search,
+.library-fields .search input:not([type]) {
+  margin: 0;
+  max-width: none;
+  min-width: 0;
+}
+.library-fields select {
+  padding: 9px 12px;
+}
+.library-body small {
+  color: #556967;
+  font-size: 13px;
+}
+.library-body [role="status"] {
+  color: var(--green);
+}
+.library-body [role="alert"] {
+  background: #fef1ee;
+  color: #a32b1c;
+  padding: 10px 14px;
+  border-radius: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+.library-empty {
+  border: 1px dashed #ccd9d6;
+  border-radius: 12px;
+  text-align: center;
+  padding: 44px 20px;
+}
+.library-empty svg {
+  margin: 0 auto 14px;
+  width: 44px;
+  height: 44px;
+  background: #e6f6f1;
+  padding: 10px;
+  color: var(--green);
+  border-radius: 13px;
+}
+.library-list {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.library-entry,
+.library-choice {
+  display: flex;
+  gap: 14px;
+  padding: 17px;
+  align-items: flex-start;
+}
+.library-entry + .library-entry,
+.library-choice + .library-choice {
+  border-top: 1px solid var(--line);
+}
+.library-list details {
+  flex: 1;
+  min-width: 0;
+}
+.library-list summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+  overflow-wrap: anywhere;
+}
+.library-list summary::-webkit-details-marker {
+  display: none;
+}
+.library-list summary strong {
+  font-size: 15px;
+}
+.library-list summary svg {
+  color: var(--dim);
+  width: 15px;
+  height: 15px;
+}
+.library-list details[open] summary svg {
+  transform: rotate(180deg);
+}
+.library-entry summary small {
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.library-list details[open] summary small {
+  display: none;
+}
+.library-tag {
+  color: #056957;
+  font-size: 12px;
+  font-weight: 550;
+  background: #e7f6f0;
+  border-radius: 16px;
+  padding: 3px 9px;
+}
+.library-choice > input {
+  margin-top: 5px;
+}
+.library-text {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.library-text pre {
+  padding: 10px 12px;
+  margin: 4px 0 12px;
+  font-family: inherit;
+}
+.library-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #eef8f5;
+  padding: 14px 16px;
+  border-radius: 10px;
+}
+.library-note svg {
+  color: var(--green);
+}
+.library-note p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: #465f5a;
+}
+.library-bottom {
+  position: sticky;
+  bottom: -24px;
+  background: white;
+  padding: 15px 0 20px;
+  margin-bottom: -20px;
+  border-top: 1px solid var(--line);
+  z-index: 3;
+}
+.library-bottom label {
+  margin-bottom: 14px;
+}
+@media (max-width: 670px) {
+  .finding-library > .row {
+    padding: 14px 16px;
+  }
+  .library-body {
+    padding: 16px;
+    gap: 13px;
+  }
+  .library-bottom {
+    bottom: -16px;
+    padding-bottom: 15px;
+    margin-bottom: -15px;
+  }
+  .library-entry {
+    flex-direction: column;
+    padding: 14px;
+  }
+  .library-list details {
+    max-width: 100%;
+  }
+  .library-actions .row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .library-actions button {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .library-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .library-choice {
+    padding: 12px;
+    gap: 10px;
+  }
+}

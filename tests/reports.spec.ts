@@ -1,3 +1,4 @@
+import { libraryFlow } from "./library-flow";
 import { reviewFlow } from "./review-flow";
 import { maintenanceFlow } from "./maintenance-flow";
 import { templateFlow } from "./template-flow";
@@ -256,14 +257,7 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   await page.setViewportSize({ width: 1280, height: 720 });
   await submissionFlow(page, testInfo);
   await studioFlow(page, testInfo);
-  await button("Finding library").click();
-  await button("New template").click();
-  await page.getByRole("dialog").getByLabel("Title").fill("Template test");
-  await button("Save template").click();
-  await button("Insert").click();
-  await expect(page.getByRole("textbox", { name: "Finding title" })).toHaveValue("Template test");
-  await expect(label("Affected assets or endpoints")).toHaveValue("");
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await libraryFlow(page, request, testInfo);
   await templateFlow(page, testInfo);
   await maintenanceFlow(page, request, password, testInfo);
   expect(errors).toEqual([]);

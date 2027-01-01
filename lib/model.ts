@@ -45,15 +45,6 @@ export const finding = z.object({
     )
     .default([]),
 });
-export const template = finding.pick({
-  id: true,
-  title: true,
-  description: true,
-  impact: true,
-  remediation: true,
-  refs: true,
-});
-export type Template = z.infer<typeof template>;
 export const sectionNames = {
   summary: "Executive summary",
   scope: "Scope",

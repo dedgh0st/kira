@@ -6,6 +6,7 @@ import "./reporting.css";
 import "./studio.css";
 import "./templates.css";
 import "./review.css";
+import "./library.css";
 export const metadata = {
   title: "Kira · Security reports",
   description: "Private security reporting workspace",

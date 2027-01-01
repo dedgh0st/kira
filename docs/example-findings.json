@@ -1,0 +1,30 @@
+{
+  "format": "kira.finding-library",
+  "version": 1,
+  "templates": [
+    {
+      "title": "Session lifetime",
+      "category": "Authentication",
+      "description": "Web sessions remain active beyond the defined idle timeout.",
+      "impact": "Someone using an unattended device could continue the previous user's session.",
+      "remediation": "Enforce the idle timeout on the server. Confirm that expired sessions require a new sign-in.",
+      "refs": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html"
+    },
+    {
+      "title": "Missing review date",
+      "category": "Governance",
+      "description": "Access reviews have no scheduled date.",
+      "impact": "People may keep privileges after they change roles.",
+      "remediation": "Assign a reviewer and a due date to each access group. Record decisions and follow up on overdue reviews.",
+      "refs": ""
+    },
+    {
+      "title": "Incomplete audit history",
+      "category": "Logging",
+      "description": "The audit trail omits important account events.",
+      "impact": "Incident responders may be unable to determine when account privileges changed.",
+      "remediation": "Log the actor, timestamp, action and outcome of each privilege change. Keep credentials and session tokens out of the logs.",
+      "refs": "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html"
+    }
+  ]
+}

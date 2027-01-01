@@ -36,13 +36,22 @@ Branch `rewrite/solo` memakai nomor fase untuk mengurutkan pekerjaan. [Backlog a
 
 **Batas perbandingan.** Kira membandingkan isi dan pengaturan yang disimpan, termasuk teks variabel sebelum ekspor. Periksa tata letak dan hasil substitusi variabel di berkas ekspor. Lihat [panduan review](../README.md#review-and-retests) untuk detail penyimpanan dan kompatibilitas.
 
-## Rencana sesudah fase 8
+## Fase 9 · Finding Library
 
-Fase 9–10 masih berupa usulan. Fase 11 dan 12 sudah masuk rencana pengembangan.
+| Bagian | Hasil implementasi | Cara memeriksa |
+| --- | --- | --- |
+| 9A · Kategori dan pencarian | Kategori bebas, filter kategori dan pencarian di judul serta isi. Templat lama muncul di **Uncategorized**. | Buat templat dengan kategori, cari beberapa kata dari kolom berbeda, lalu periksa hasil saat filter diubah. |
+| 9B · Impor dan ekspor | Pratinjau lokal, pemilihan templat dan konfirmasi sebelum transfer. Server memvalidasi ulang lalu menyimpan satu batch dalam satu transaksi. | Impor [contoh JSON](example-findings.json) dua kali. Periksa duplikat yang dilewati, ubah pilihan dan pastikan konfirmasi diulang. Ekspor sebagian hasil pencarian. |
+| 9C · Isolasi data | Hanya judul, kategori, deskripsi, dampak, rekomendasi dan referensi yang dapat dipindahkan. Setiap penyisipan membuat ID temuan baru. | Pastikan data aset, bukti, relasi dan retest kosong. Ubah templat setelah penyisipan dan periksa salinan di laporan lama. |
+
+**Batas privasi.** File JSON tidak terenkripsi. Tinjau teks dan tautan untuk mencari informasi klien sebelum berbagi. Lihat [panduan pustaka](../README.md#finding-library) untuk format, batas ukuran dan aturan duplikat.
+
+## Rencana sesudah fase 9
+
+Fase 10 masih berupa usulan. Fase 11 dan 12 sudah masuk rencana pengembangan.
 
 | Fase | Fokus | Target |
 | --- | --- | --- |
-| 9 | Finding Library | Kategori, pencarian, impor dan ekspor templat temuan dengan kontrol agar aset serta bukti klien tetap terpisah. |
 | 10 | Kesiapan rilis pribadi | Uji beban dokumen dan gambar, kompatibilitas ekspor pada aplikasi desktop, latihan upgrade dan rollback, pemeriksaan lisensi dependensi. |
 | 11 | Poles UI | Rapikan detail visual, interaksi dan animasi Framer Motion di seluruh aplikasi. |
 | 12 | Dokumentasi Mintlify | Panduan pengguna dan operator, diagram arsitektur, instalasi hingga monitoring. |

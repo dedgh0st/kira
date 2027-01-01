@@ -1,3 +1,4 @@
+import { template, identity, readLibraryFile, type Template } from "./finding-library.ts";
 import { definition, starterInfo, type Catalog, type Mutation } from "./report-templates.ts";
 import { canParent, entrySchema, preferences, type Entry, type Preferences } from "./workspace.ts";
 import { DatabaseSync } from "node:sqlite";
@@ -215,6 +216,44 @@ export function atomic<T>(task: () => T) {
     throw error;
   }
 }
+export function findingLibrary(): Template[] {
+  return db()
+    .prepare("SELECT body FROM templates ORDER BY rowid DESC")
+    .all()
+    .map((row) => template.parse(JSON.parse(String(row.body))));
+}
+
+export function saveLibraryTemplate(input: unknown) {
+  const item = template.parse(input);
+  return atomic(() => {
+    const key = identity(item);
+    const current = findingLibrary();
+    const before = current.find((t) => t.id === item.id);
+    if ((!before || identity(before) !== key) && current.some((t) => identity(t) === key))
+      return false;
+    db()
+      .prepare("INSERT INTO templates VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body")
+      .run(item.id, JSON.stringify(item));
+    return true;
+  });
+}
+
+export function importLibrary(text: string) {
+  const entries = readLibraryFile(text);
+  return atomic(() => {
+    const keys = new Set(findingLibrary().map(identity));
+    const insert = db().prepare("INSERT INTO templates VALUES(?,?)");
+    let added = 0;
+    for (const entry of entries) {
+      if (keys.has(identity(entry))) continue;
+      const id = randomUUID();
+      insert.run(id, JSON.stringify({ id, ...entry }));
+      added++;
+    }
+    return { added, skipped: entries.length - added, items: findingLibrary() };
+  });
+}
+
 export function updatePreferences(p: Preferences) {
   atomic(() => {
     db().prepare("UPDATE owner SET name=? WHERE singleton=1").run(p.name);
