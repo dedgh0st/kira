@@ -1,4 +1,7 @@
 "use client";
+import { pageStyle } from "@/lib/page-design";
+import { resolveReport, plan, newFinding, sectionNames, type SectionKey } from "@/lib/model";
+import { plain } from "@/lib/rich";
 import { useState, useRef, useEffect, type CSSProperties } from "react";
 import {
   Plus,
@@ -43,27 +46,54 @@ function previewDoc(d: Definition) {
   );
 }
 function Preview({ data: d }: { data: Definition }) {
+  const sample = previewDoc(d);
+  sample.findings = [
+    { ...newFinding(), severity: "High" },
+    { ...newFinding(), severity: "Low" },
+  ];
+  const report = resolveReport(sample);
+  const outline = plan(report).filter((s) => !s.hidden);
   return (
-    <div className="template-preview" style={accent(d)}>
-      <ReportCover d={previewDoc(d)} label="Preview" />
+    <div className="template-preview" style={pageStyle(report) as CSSProperties}>
+      <ReportCover d={report} label="Preview" />
       <div className="template-outline">
         <small className="eyebrow">
           {typeName(d)} · {d.theme} · {d.cover}
         </small>
         {d.mode === "Bounty" && <p>Submission format · {d.platform}</p>}
         {d.control && <h3>Document control</h3>}
-        {d.contents && <h3>Table of contents</h3>}
-        {d.layout
-          .filter((s) => !s.hidden)
-          .map((s) => (
-            <section key={s.key}>
+        {d.contents && (
+          <>
+            <h3>Contents</h3>
+            <ol>
+              {outline.map((s) => (
+                <li key={s.key}>{s.title}</li>
+              ))}
+            </ol>
+          </>
+        )}
+        {outline.map((s) => {
+          const text =
+            s.key === "findings"
+              ? "2 sample findings · 1 High · 1 Low"
+              : plain(
+                  Object.hasOwn(sectionNames, s.key)
+                    ? report[s.key as Exclude<SectionKey, "findings">]
+                    : s.body,
+                );
+          return (
+            <section key={s.key} data-preview-key={s.key} data-page-break={s.pageBreak}>
               <h3>{s.title}</h3>
-              {s.body && <p>{s.body}</p>}
+              {text && <p>{text}</p>}
             </section>
-          ))}
+          );
+        })}
         {d.analytics && <small>Includes severity chart, risk matrix and finding summary</small>}
       </div>
-      <small>Sample cover and visible headings. Empty sections are omitted from exports.</small>
+      <small>
+        Sample data · Empty sections are omitted from exports. Check pagination in the downloaded
+        file.
+      </small>
     </div>
   );
 }
@@ -123,43 +153,72 @@ function TemplateEditor({
   }
   return (
     <Modal title={draft.title} close={cancel}>
-      <div className="template-edit" key={preview ? "preview" : "edit"} inert={busy}>
-        {preview ? (
-          <Preview data={data} />
-        ) : (
-          <>
-            <div className="panel stack">
-              <div className="row spread">
-                <h2>Template details</h2>
-                <span className="tiny">{typeName(data)}</span>
+      <div className="builder" data-expanded={preview}>
+        <div
+          className="template-edit"
+          onFocusCapture={(e) => {
+            const row = e.target.closest<HTMLElement>("[data-section-index]");
+            const live = e.currentTarget.nextElementSibling;
+            if (!live) return;
+            if (row) {
+              const section = data.layout[Number(row.dataset.sectionIndex)];
+              live
+                .querySelector('[data-preview-key="' + section.key + '"]')
+                ?.scrollIntoView({ block: "nearest" });
+            } else live.scrollTop = 0;
+          }}
+          key={preview ? "preview" : "edit"}
+          inert={busy}
+        >
+          {preview ? (
+            <Preview data={data} />
+          ) : (
+            <>
+              <div className="panel stack">
+                <div className="row spread">
+                  <h2>Template details</h2>
+                  <span className="tiny">{typeName(data)}</span>
+                </div>
+                <label>
+                  Template name
+                  <input
+                    maxLength={80}
+                    value={data.name}
+                    onChange={(e) => patch({ name: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Description
+                  <textarea
+                    maxLength={200}
+                    rows={2}
+                    value={data.description}
+                    onChange={(e) => patch({ description: e.target.value })}
+                  />
+                </label>
+                {data.mode === "Bounty" && (
+                  <PlatformSelect
+                    value={data.platform}
+                    update={(platform) => patch({ platform })}
+                  />
+                )}
+                <small>
+                  Only add reusable content. All text, including hidden sections, is included in
+                  JSON exports. Keep client details and evidence in individual reports.
+                </small>
               </div>
-              <label>
-                Template name
-                <input
-                  maxLength={80}
-                  value={data.name}
-                  onChange={(e) => patch({ name: e.target.value })}
-                />
-              </label>
-              <label>
-                Description
-                <textarea
-                  maxLength={200}
-                  rows={2}
-                  value={data.description}
-                  onChange={(e) => patch({ description: e.target.value })}
-                />
-              </label>
-              {data.mode === "Bounty" && (
-                <PlatformSelect value={data.platform} update={(platform) => patch({ platform })} />
-              )}
-              <small>
-                Only add reusable content. All text, including hidden sections, is included in JSON
-                exports. Keep client details and evidence in individual reports.
-              </small>
+              <Design d={{ ...base, ...data }} patch={update} />
+            </>
+          )}
+        </div>
+        {!preview && (
+          <div className="builder-live">
+            <div className="row spread">
+              <strong>Live preview</strong>
+              <small>A4 · Sample data</small>
             </div>
-            <Design d={{ ...base, ...data }} patch={update} />
-          </>
+            <Preview data={data} />
+          </div>
         )}
       </div>
       {error && <p role="alert">{error}</p>}

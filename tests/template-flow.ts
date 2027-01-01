@@ -1,5 +1,6 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import { unzipSync } from "fflate";
+import { writeFile, readFile } from "node:fs/promises";
 import type { State } from "@/lib/model";
 
 export async function templateFlow(page: Page, info: TestInfo) {
@@ -21,7 +22,28 @@ export async function templateFlow(page: Page, info: TestInfo) {
   await field("Template name").fill("Web application");
   await field("Description").fill("External assessment with a custom methodology.");
   await action("Midnight").click();
+  await field("Cover title").fill("Assessment for ");
+  await modal
+    .getByRole("combobox", { name: "Insert variable in Cover title" })
+    .selectOption("client.name");
+  await field("Subtitle").fill("{{report.title}} · {{report.date}}");
+  await field("Confidentiality notice").fill("Private report prepared for {{client.name}}.");
+  await modal.getByRole("combobox", { name: "Typeface" }).selectOption("Liberation Serif");
+  await modal.getByRole("combobox", { name: "Body size" }).selectOption("12");
+  await modal.getByRole("combobox", { name: "left margin" }).selectOption("25");
+  await field("Header").fill("{{client.name}} / {{findings.total}} findings");
+  await expect(modal.locator(".builder-live")).toContainText("Assessment for Orbit Labs");
+  await field("Cover title").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: info.outputPath("visual-builder.png") });
+  await field("Executive summary starter text").fill("High severity findings · {{findings.high}}");
+  await field("Scope starter text").fill("Public customer portal");
   await field("Methodology starter text").fill("Review the agreed test scope.");
+  await modal.getByTitle("Drag Scope", { exact: true }).dragTo(field("Section 1 title"));
+  await expect(field("Section 1 title")).toHaveValue("Scope");
+  await field("New page before Methodology").check();
+  await modal.getByTitle("Hide Limitations").click();
+  await page.screenshot({ path: info.outputPath("sections-builder.png") });
   await action("Preview").click();
   await expect(modal).toContainText("Review the agreed test scope.");
   await action("Save template").click();
@@ -83,8 +105,74 @@ export async function templateFlow(page: Page, info: TestInfo) {
   await modal.getByRole("button", { name: /Bug bounty Single submission/ }).click();
   await expect(modal.getByRole("combobox", { name: "Submission format" })).toHaveValue("HackerOne");
   await modal.getByRole("button", { name: /Pentest Client assessment/ }).click();
-  await field("Report title").fill("Snapshot check");
+  await field("Report title").fill("Customer portal assessment sample");
+  await field("Client").fill("Atlas Labs");
   await action("Create report").click();
+  await button("Preview").click();
+  await expect(page.locator(".paper")).toContainText("Assessment for Atlas Labs");
+  await expect(page.locator(".paper")).toContainText("High severity findings · 0");
+  const add = page.getByRole("complementary").getByText("Add finding", { exact: true });
+  await add.click();
+  await page.getByLabel("Finding title", { exact: true }).fill("Session review");
+  await page
+    .getByLabel("Description", { exact: true })
+    .fill("The sample portal keeps idle sessions active beyond the agreed timeout.");
+  await page
+    .getByLabel("Impact", { exact: true })
+    .fill("An unattended session may expose private account details.");
+  await page
+    .getByLabel("Remediation", { exact: true })
+    .fill("Enforce the agreed inactivity timeout and verify it during retest.");
+  await page.getByRole("combobox", { name: "Severity", exact: true }).selectOption("High");
+  await add.click();
+  await page.getByLabel("Finding title", { exact: true }).fill("Access review");
+  await page
+    .getByLabel("Description", { exact: true })
+    .fill("Account reviews did not document the last sign-in date.");
+  await page.getByLabel("Impact", { exact: true }).fill("Reviewers may miss dormant accounts.");
+  await page
+    .getByLabel("Remediation", { exact: true })
+    .fill("Include the last sign-in date in quarterly access reviews.");
+  await page.getByRole("combobox", { name: "Severity", exact: true }).selectOption("Low");
+  await page.getByRole("combobox", { name: "Related findings" }).selectOption({ index: 1 });
+  await page.getByTitle("Move up", { exact: true }).click();
+  await button("Preview").click();
+  await expect(page.locator(".paper")).toContainText("High severity findings · 1");
+  await expect(page.locator(".paper a[href='#finding1']")).toContainText("Session review");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  const sample = (await snapshot()).records?.find(
+    (r) => r.doc.title === "Customer portal assessment sample",
+  );
+  if (!sample) throw Error("Missing sample");
+  for (const format of ["docx", "pdf", "zip"]) {
+    const res = await page.request.post("/api?action=export&id=" + sample.doc.id, {
+      headers: { "x-kira": "1" },
+      data: { format, version: sample.version },
+    });
+    expect(res.status()).toBe(200);
+    const buffer = await res.body();
+    await writeFile(info.outputPath("custom." + format), buffer);
+    if (format === "docx") {
+      const xml = Buffer.from(unzipSync(buffer)["word/document.xml"]).toString();
+      for (const part of [
+        "Private report prepared for Atlas Labs.",
+        "Assessment for Atlas Labs",
+        "High severity findings · 1",
+        "Liberation Serif",
+        "PAGEREF",
+        'w:anchor="finding1"',
+        'w:left="1420"',
+      ])
+        expect(xml).toContain(part);
+      expect(xml).not.toContain("{{");
+    }
+    if (format === "zip") {
+      const md = Buffer.from(unzipSync(buffer)["report.md"]).toString();
+      expect(md).toContain("Related finding");
+      expect(md.indexOf("## Scope")).toBeLessThan(md.indexOf("## Executive summary"));
+      expect(md).not.toContain("{{");
+    }
+  }
   await button("All reports").click();
   await open();
   await web.getByTitle("Edit").click();
@@ -96,7 +184,7 @@ export async function templateFlow(page: Page, info: TestInfo) {
   await expect(card("Renamed")).toHaveCount(0);
   await expect(card("Pentest").getByTitle("Current default")).toBeVisible();
   const state = await snapshot();
-  const doc = state.records?.find((r) => r.doc.title === "Snapshot check")?.doc;
+  const doc = state.records?.find((r) => r.doc.title === "Customer portal assessment sample")?.doc;
   expect(doc?.method).toEqual("Review the agreed test scope.");
   expect(doc?.theme).toBe("Midnight");
   expect(state.catalog?.custom).toHaveLength(2);

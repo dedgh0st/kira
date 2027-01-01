@@ -39,6 +39,25 @@ For development use `pnpm dev`. For Docker use `docker compose up --build -d`. C
 
 **Import JSON** accepts a Kira report template up to 1 MiB. Review the contents before saving a new copy. Imports never overwrite existing templates or change defaults. Kira validates the format, version, field limits and required sections. Templates support up to 40 sections and 4,000 characters of starter text per section. Use plain text without HTML tags or embedded images. Templates are included in workspace backups.
 
+### Visual builder and variables
+
+On desktop, **Live preview** updates as you edit a template. Use **Preview** for a larger view or on small screens. The sample uses Orbit Labs and two example findings. Preview the actual report before sharing it.
+
+- Choose a cover, optional title override, subtitle, accent, typeface, body size (9–14 pt), and A4 margins (16–35 mm per side). PDF embeds the selected font. Word requests the matching typeface from the reader's system. Install the bundled [Liberation fonts](public/fonts/LICENSE.txt) locally for a closer match. Font files are served locally. The default uses Roboto for PDF and Arial for Word.
+- Drag a section by its grip or use the arrow controls. Hide optional sections or select **Start on a new page**. In PDF and Word, the linked contents list follows the visible, nonempty sections. Word calculates page references when fields refresh. Refresh fields in Word after changing pagination. Browser previews show break markers. Actual page boundaries depend on the document renderer.
+- Set the header, footer, watermark and optional confidentiality notice under **Report design** or in the template. The notice follows the cover in PDF and Word. Markdown omits print settings.
+- Use **Insert variable** to place a token at the cursor, or type it directly in a section. Leave each token in one formatting run. Placeholders remain editable in drafts. Values resolve once when previewing or exporting. Unknown placeholders block finalization. The report date is the UTC export date. Previously issued files keep their original content.
+
+| Variable | Value |
+| --- | --- |
+| `{{client.name}}` | Client or program |
+| `{{report.title}}`, `{{report.date}}` | Title and ISO date |
+| `{{author.name}}` | Author, omitted from bounty submission text |
+| `{{findings.total}}` | All findings, including fixed ones |
+| `{{findings.critical}}`, `{{findings.high}}`, `{{findings.medium}}`, `{{findings.low}}`, `{{findings.info}}`, `{{findings.none}}`, `{{findings.unrated}}` | Count by effective severity, with valid CVSS scores taking precedence |
+
+In **Related findings**, select another finding in the same report. References point to the same finding after reordering. Removing the target clears its incoming references. Browser previews, PDF and Word link to the target. Markdown uses its current label and title. Figure numbers follow finding and image order.
+
 ## First report
 
 1. Create an example with synthetic data, or choose **New report** and select Pentest or Bug bounty.
@@ -111,4 +130,4 @@ pnpm audit --prod
 
 Set `KIRA_CHROMIUM` to use an existing Chromium executable. Playwright creates a fresh temporary database and runs on loopback port 3276.
 
-See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes a visual template builder, automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.
+See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.

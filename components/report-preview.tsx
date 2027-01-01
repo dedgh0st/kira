@@ -87,10 +87,17 @@ export function ReportCover({ d, label }: { d: Report; label: string }) {
           <small className="eyebrow">
             {d.mode === "Pentest" ? "Security assessment" : "Bug bounty"} · {label}
           </small>
-          <h1>{d.title}</h1>
+          <h1>{d.coverTitle || d.title}</h1>
+          {d.subtitle && <div className="cover-subtitle">{d.subtitle}</div>}
         </div>
         <div>{[d.client, d.author, d.documentId].filter(Boolean).join("   ·   ")}</div>
       </div>
+      {d.confidentiality?.trim() && (
+        <section className="confidential">
+          <strong>Confidentiality notice</strong>
+          <p>{d.confidentiality}</p>
+        </section>
+      )}
       <div className="page-meta">
         {header}
         {d.watermark && <span>{d.watermark}</span>}

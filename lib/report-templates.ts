@@ -1,3 +1,4 @@
+import { pageDesign } from "./page-design.ts";
 import { z } from "zod";
 import {
   create,
@@ -21,6 +22,7 @@ const section = z.strictObject({
   key: z.union([z.enum(sectionKeys), z.uuid()]),
   title: z.string().trim().min(1).max(120).refine(plainSection, markupMessage),
   hidden: z.boolean(),
+  pageBreak: z.boolean().optional(),
   body: z.string().max(4000).refine(plainSection, markupMessage),
 });
 
@@ -30,6 +32,7 @@ export const definition = z
     name: z.string().trim().min(1).max(80),
     description: z.string().trim().max(200),
     mode,
+    ...pageDesign,
     theme: z.enum(themes),
     cover: z.enum(covers),
     platform: z.enum(platforms),

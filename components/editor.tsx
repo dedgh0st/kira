@@ -38,10 +38,13 @@ import {
   sectionNames,
   type SectionKey,
   findingLabel,
+  resolveReport,
+  relatedLabels,
 } from "@/lib/model";
 import { send, imageURL, message, download } from "@/lib/client";
 import { Figures, Session, type Queue } from "./evidence";
 import Library from "./library";
+import { pageStyle } from "@/lib/page-design";
 import Design from "./design";
 import { Rich, Formatted } from "./rich";
 import { FolderSelect, StatusSelect } from "./workspace-forms";
@@ -145,8 +148,12 @@ export default function Editor({
   const f = d.findings.find((item) => item.id === id),
     index = d.findings.findIndex((item) => item.id === id);
   const bounty = d.mode === "Bounty";
-  const before = preview ? sections(d, "before") : [],
-    after = preview ? sections(d, "after") : [];
+  const issueDate =
+    status === "Saved" ? history.find((h) => h.version === version)?.date : undefined;
+  const output = preview ? resolveReport(d, issueDate) : d;
+  const before = preview ? sections(output, "before") : [],
+    after = preview ? sections(output, "after") : [];
+  const newPage = (key: string) => output.layout?.find((s) => s.key === key)?.pageBreak;
   const valid = check(d),
     cvss = f && score(f.vector);
   function patch(fields: Partial<Report>) {
@@ -420,15 +427,19 @@ export default function Editor({
           </p>
         )}
         {preview ? (
-          <article className="paper" style={{ "--accent": d.accent } as React.CSSProperties}>
-            <ReportCover d={d} label={final ? "v" + version : "DRAFT"} />
+          <article className="paper" style={pageStyle(output) as React.CSSProperties}>
+            <ReportCover d={output} label={final ? "v" + version : "DRAFT"} />
             {d.control && (
-              <DocumentControl d={d} label={final ? "v" + version : "DRAFT"} history={history} />
+              <DocumentControl
+                d={output}
+                label={final ? "v" + version : "DRAFT"}
+                history={history}
+              />
             )}
             {d.contents && (
               <div className="panel stack">
                 <strong>Contents</strong>
-                {[...before.map((x) => x[0]), findingLabel(d), ...after.map((x) => x[0])].map(
+                {[...before.map((x) => x[0]), findingLabel(output), ...after.map((x) => x[0])].map(
                   (title, i) => (
                     <a key={title + i} href={"#section-" + i}>
                       {i + 1}. {title}
@@ -438,13 +449,15 @@ export default function Editor({
               </div>
             )}
             {before.map(([k, v, key], i) => (
-              <div id={"section-" + i} key={k + i}>
+              <div data-page-break={newPage(key)} id={"section-" + i} key={k + i}>
                 <h2>{k}</h2>
                 <Formatted value={v} />
                 {d.analytics && key === "summary" && <Executive d={d} />}
               </div>
             ))}
-            <h2 id={"section-" + before.length}>{findingLabel(d)}</h2>
+            <h2 data-page-break={newPage("findings")} id={"section-" + before.length}>
+              {findingLabel(output)}
+            </h2>
             {d.analytics && (
               <>
                 {" "}
@@ -453,10 +466,15 @@ export default function Editor({
               </>
             )}
             {d.findings.map((item, i) => (
-              <section key={item.id}>
+              <section key={item.id} id={"finding" + i}>
                 <h2>
                   {reference(item, i)} · {item.title}
                 </h2>
+                {relatedLabels(d, item).map((target) => (
+                  <div key={target.index}>
+                    <a href={"#finding" + target.index}>Related finding · {target.label}</a>
+                  </div>
+                ))}
                 {details(item).map(([k, v], j) => (
                   <div key={k + j}>
                     <strong>{k}</strong>
@@ -474,7 +492,11 @@ export default function Editor({
               </section>
             ))}
             {after.map(([k, v, key], i) => (
-              <div id={"section-" + (before.length + 1 + i)} key={k + i}>
+              <div
+                data-page-break={newPage(key)}
+                id={"section-" + (before.length + 1 + i)}
+                key={k + i}
+              >
                 <h2>{k}</h2>
                 <Formatted value={v} />
                 {d.analytics && key === "summary" && <Executive d={d} />}
@@ -583,7 +605,14 @@ export default function Editor({
                       variant="outline"
                       onClick={() => {
                         if (confirm("Remove this finding from the draft?")) {
-                          patch({ findings: d.findings.filter((item) => item.id !== id) });
+                          patch({
+                            findings: d.findings
+                              .filter((item) => item.id !== id)
+                              .map((item) => ({
+                                ...item,
+                                related: item.related.filter((key) => key !== id),
+                              })),
+                          });
                           focus("");
                         }
                       }}
@@ -603,6 +632,47 @@ export default function Editor({
                     />
                   </label>
                   <Identity d={d} f={f} change={change} />
+                  {d.findings.length > 1 && (
+                    <div className="related-list">
+                      <label>
+                        Related findings
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            if (e.target.value) change({ related: [...f.related, e.target.value] });
+                          }}
+                        >
+                          <option value="">Link another finding…</option>
+                          {d.findings.map(
+                            (target, i) =>
+                              target.id !== id &&
+                              !f.related.includes(target.id) && (
+                                <option key={target.id} value={target.id}>
+                                  {reference(target, i)} · {target.title || "Untitled"}
+                                </option>
+                              ),
+                          )}
+                        </select>
+                      </label>
+                      {relatedLabels(d, f).map((target) => (
+                        <div className="row spread" key={target.index}>
+                          <button type="button" onClick={() => focus(d.findings[target.index].id)}>
+                            {target.label}
+                          </button>
+                          <Button
+                            variant="ghost"
+                            onClick={() =>
+                              change({
+                                related: f.related.filter((k) => k !== d.findings[target.index].id),
+                              })
+                            }
+                          >
+                            Unlink
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div className="duo">
                     <label>
                       Severity
@@ -799,13 +869,13 @@ export default function Editor({
             </div>
             <details>
               <summary>Markdown preview{bounty ? " · " + d.platform : ""}</summary>
-              <pre>{markdown(d)}</pre>
+              <pre>{markdown(d, issueDate)}</pre>
             </details>
             <Button
               variant="outline"
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(markdown(d));
+                  await navigator.clipboard.writeText(markdown(d, issueDate));
                   notify("Copied Markdown");
                 } catch {
                   notify("Select and copy the Markdown preview manually.");

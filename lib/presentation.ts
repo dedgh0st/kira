@@ -1,3 +1,4 @@
+import { geometry } from "./page-design";
 import type { Content } from "pdfmake";
 import { ChartRun } from "docx/charts";
 import { TextWatermark } from "docx/watermarks";
@@ -28,6 +29,7 @@ const borders = {
   insideVertical: noBorder,
 };
 export function wordPage(d: Report, label: string): Omit<ISectionOptions, "children"> {
+  const g = geometry(d);
   const { header, footer } = chrome(d, label);
   const color = "526273";
   const mark = d.watermark
@@ -46,7 +48,16 @@ export function wordPage(d: Report, label: string): Omit<ISectionOptions, "child
       titlePage: d.cover !== "Compact",
       page: {
         size: { width: 11906, height: 16838 },
-        margin: { top: 1150, bottom: 1150, left: 1060, right: 1060, header: 540, footer: 540 },
+        margin: d.margins
+          ? {
+              top: g.top * 20,
+              bottom: g.bottom * 20,
+              left: g.left * 20,
+              right: g.right * 20,
+              header: 340,
+              footer: 340,
+            }
+          : { top: 1150, bottom: 1150, left: 1060, right: 1060, header: 540, footer: 540 },
       },
     },
     headers: {
@@ -80,6 +91,7 @@ export function wordPage(d: Report, label: string): Omit<ISectionOptions, "child
   };
 }
 export function coverBackground(d: Report): Content {
+  const g = geometry(d);
   const dark = d.theme === "Midnight";
   const minimal = d.theme === "Minimal";
   const ink = dark ? "#72D5D4" : d.accent;
@@ -93,7 +105,7 @@ export function coverBackground(d: Report): Content {
         h: 841.88,
         color: dark ? navy : minimal ? "#FFFFFF" : "#F2F7F7",
       },
-      { type: "rect", x: 52, y: 52, w: 491, h: minimal ? 1 : 5, color: ink },
+      { type: "rect", x: g.left, y: g.top - 12, w: g.width, h: minimal ? 1 : 5, color: ink },
       ...(minimal
         ? []
         : Array.from({ length: 16 }, (_, index) => ({
@@ -106,7 +118,7 @@ export function coverBackground(d: Report): Content {
             lineWidth: 0.7,
             lineColor: dark ? "#277080" : "#AACBCB",
           }))),
-      { type: "rect", x: 52, y: 771, w: 72, h: 2, color: ink },
+      { type: "rect", x: g.left, y: 842 - g.bottom - 13, w: 72, h: 2, color: ink },
     ],
   };
 }
@@ -116,7 +128,7 @@ export function coverPanel(d: Report, lines: Paragraph[]) {
     borders,
     rows: [
       new TableRow({
-        height: { value: 12500, rule: "atLeast" },
+        height: { value: Math.min(12500, (geometry(d).height - 42) * 20), rule: "atLeast" },
         children: [
           new TableCell({
             shading: {
@@ -181,7 +193,7 @@ export function reportGrid(d: Report, rows: string[][], widths: number[], heat =
       insideVertical: border,
     },
     width: { size: 100, type: WidthType.PERCENTAGE },
-    columnWidths: widths.map((w) => Math.round(97 * w)),
+    columnWidths: widths.map((w) => Math.round(geometry(d).width * 0.2 * w)),
     margins: { top: 80, bottom: 80, left: 110, right: 110 },
     rows: rows.map(
       (row, i) =>
@@ -208,6 +220,7 @@ export function reportGrid(d: Report, rows: string[][], widths: number[], heat =
   return { pdf, word };
 }
 export function chart(d: Report) {
+  const width = geometry(d).width - 110;
   const { counts } = statistics(d);
   const colors = counts.map((x) => (d.theme === "Minimal" ? "#46505C" : x.color));
   const pdf: Content = {
@@ -219,15 +232,15 @@ export function chart(d: Report) {
       columns: [
         { text: level, width: 70 },
         {
-          width: 382,
+          width: width + 2,
           margin: [0, 2, 0, 0],
           canvas: [
-            { type: "rect", x: 0, y: 0, w: 380, h: 7, color: "#EFF3F4" },
+            { type: "rect", x: 0, y: 0, w: width, h: 7, color: "#EFF3F4" },
             {
               type: "rect",
               x: 0,
               y: 0,
-              w: (380 * count) / (d.findings.length || 1),
+              w: (width * count) / (d.findings.length || 1),
               h: 7,
               color: colors[i],
             },
@@ -242,7 +255,10 @@ export function chart(d: Report) {
       new ChartRun({
         type: "bar",
         legend: false,
-        transformation: { width: 580, height: counts.length * 32 + 48 },
+        transformation: {
+          width: Math.min(580, geometry(d).width * 1.28),
+          height: counts.length * 32 + 48,
+        },
         categories: counts.map((x) => x.level).reverse(),
         dataLabels: { value: true },
         series: [

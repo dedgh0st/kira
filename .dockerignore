@@ -9,3 +9,5 @@
 !tsconfig.json
 !next.config.ts
 !postcss.config.mjs
+
+!public/

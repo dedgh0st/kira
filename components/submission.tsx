@@ -78,16 +78,18 @@ export function Submission({
           <pre>{markdown(d)}</pre>
         ) : (
           <article>
-            {submission(d).map(({ heading, body, depth, pictures }, i) => {
+            {submission(d).map(({ heading, body, depth, pictures, figureGroup }, i) => {
               const Tag = depth === 1 ? "h1" : depth === 2 ? "h2" : "h3";
               return (
                 <section key={heading + i}>
                   <Tag>{heading}</Tag>
                   {body && <Formatted value={body} />}
-                  {pictures?.map((p) => (
+                  {pictures?.map((p, j) => (
                     <figure key={p.id}>
                       <img src={imageURL(p.id)} alt={p.caption} />
-                      <figcaption>{p.caption}</figcaption>
+                      <figcaption>
+                        Figure {figureGroup}.{j + 1} {p.caption}
+                      </figcaption>
                     </figure>
                   ))}
                 </section>

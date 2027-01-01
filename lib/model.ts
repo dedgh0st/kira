@@ -1,3 +1,5 @@
+import { pageDesign } from "./page-design.ts";
+import type { JSONContent } from "@tiptap/core";
 import { classification, parseVector, cweName, categories } from "./classification.ts";
 import { body, plain, toMarkdown, type Body } from "./rich.ts";
 import { z } from "zod";
@@ -16,6 +18,7 @@ export type Evidence = z.infer<typeof evidence>;
 export const statuses = ["Open", "Retest", "Fixed", "Accepted Risk"] as const;
 export const finding = z.object({
   ...classification,
+  related: z.array(z.uuid()).max(199).default([]),
   status: z.enum(statuses).default("Open"),
   id: z.uuid(),
   title: text,
@@ -67,6 +70,7 @@ const entry = z.object({
   key: z.union([z.enum(sectionKeys), z.uuid()]),
   title: z.string().max(120),
   hidden: z.boolean(),
+  pageBreak: z.boolean().optional(),
   body: body,
 });
 export type Section = z.infer<typeof entry>;
@@ -88,6 +92,7 @@ export type Revision = { version: number; date: string; author: string; note: st
 export const schema = z
   .object({
     id: z.uuid(),
+    ...pageDesign,
     mode: z.enum(["Pentest", "Bounty"]),
     title: text,
     client: text,
@@ -138,7 +143,14 @@ export const schema = z
         ctx.addIssue({ code: "custom", message: "Duplicate evidence" });
     }
     const ids = d.findings.map((f) => f.id);
-    if (new Set(ids).size !== ids.length)
+    const known = new Set(ids);
+    for (const f of d.findings)
+      if (
+        new Set(f.related).size !== f.related.length ||
+        f.related.some((id) => id === f.id || !known.has(id))
+      )
+        ctx.addIssue({ code: "custom", message: "Invalid related finding" });
+    if (known.size !== ids.length)
       ctx.addIssue({ code: "custom", message: "Duplicate identifier" });
   });
 export type Report = z.infer<typeof schema>;
@@ -202,7 +214,8 @@ export function rating(f: Finding) {
   const s = score(f.vector);
   return s ? s.level + " · " + s.value : f.severity;
 }
-export function check(doc: Report) {
+export function check(source: Report) {
+  const doc = resolveReport(source);
   const errors: string[] = [],
     warnings: string[] = [];
   const need = (s: Body, label: string) => {
@@ -227,6 +240,10 @@ export function check(doc: Report) {
     doc.header,
     doc.footer,
     doc.watermark,
+    doc.coverTitle,
+    doc.subtitle,
+    doc.confidentiality,
+    findingLabel(doc),
     doc.documentId,
     ...(doc.control ? [doc.reviewedBy, doc.revisionNote] : []),
     ...sections(doc).flatMap(([k, v]) => [k, plain(v)]),
@@ -333,9 +350,10 @@ export function details(f: Finding) {
   ];
   return pairs.filter(([, v]) => plain(v).trim());
 }
-export function markdown(d: Report) {
+export function markdown(source: Report, date?: string) {
+  const d = resolveReport(source, date, true, true);
   if (d.mode === "Bounty")
-    return submission(d)
+    return submissionBlocks(d)
       .map(
         (x) =>
           "#".repeat(x.depth) +
@@ -363,6 +381,7 @@ export function markdown(d: Report) {
                 .join("\n")
             : toMarkdown(v)),
       ),
+      ...relatedLabels(d, f).map(({ label }) => "Related finding · " + label),
       ...f.pictures.map(
         (p, j) =>
           "![Figure " +
@@ -444,8 +463,12 @@ export type SubmissionBlock = {
   body?: Body;
   evidence?: string;
   pictures?: Evidence[];
+  figureGroup?: number;
 };
 export function submission(doc: Report) {
+  return submissionBlocks(resolveReport(doc, undefined, true));
+}
+function submissionBlocks(doc: Report) {
   const out: SubmissionBlock[] = [{ depth: 1, heading: doc.title, body: doc.client || undefined }];
   for (const [heading, body] of sections(doc, "before")) out.push({ depth: 2, heading, body });
   for (const [i, f] of doc.findings.entries()) {
@@ -459,6 +482,13 @@ export function submission(doc: Report) {
       .filter(Boolean)
       .join("  \n");
     out.push({ depth: 2, heading: heading || "Finding " + (i + 1), body: metadata });
+    const links = relatedLabels(doc, f);
+    if (links.length)
+      out.push({
+        depth: 3,
+        heading: "Related findings",
+        body: links.map((l) => l.label).join("\n"),
+      });
     for (const [key, label] of formats[doc.platform]) {
       if (key === "evidence") {
         if (f.pictures.length)
@@ -466,6 +496,7 @@ export function submission(doc: Report) {
             depth: 3,
             heading: label,
             pictures: f.pictures,
+            figureGroup: i + 1,
             evidence: f.pictures
               .map(
                 (p, j) =>
@@ -495,4 +526,91 @@ export function submission(doc: Report) {
   }
   for (const [heading, body] of sections(doc, "after")) out.push({ depth: 2, heading, body });
   return out;
+}
+
+export function relatedLabels(doc: Report, f: Finding) {
+  return f.related.flatMap((id) => {
+    const index = doc.findings.findIndex((x) => x.id === id);
+    const target = doc.findings[index];
+    return target
+      ? [{ index, label: reference(target, index) + " · " + (target.title || "Untitled finding") }]
+      : [];
+  });
+}
+
+// Render one pass over layout text only. Never interpret finding evidence, link targets or replacement values.
+export function resolveReport(
+  source: Report,
+  date = new Date().toISOString().slice(0, 10),
+  submissionMode = false,
+  md = false,
+): Report {
+  const values = new Map<string, string>([
+    ["client.name", source.client],
+    ["report.title", source.title],
+    ["report.date", date],
+    ["author.name", submissionMode && source.mode === "Bounty" ? "" : source.author],
+    ["findings.total", String(source.findings.length)],
+  ]);
+  const ratings = source.findings.map((f) => score(f.vector)?.level ?? f.severity);
+  for (const level of levels)
+    values.set(
+      "findings." + level.toLowerCase(),
+      String(ratings.filter((r) => r === level).length),
+    );
+  let remaining = 160000;
+  function replace(text: string, limit = 40000, escapeMarkdown = md) {
+    if (!text.includes("{{")) return text;
+    let space = limit - text.length;
+    return text.replace(/\{\{\s*([a-z.]+)\s*\}\}/g, (token, key) => {
+      const value = values.get(key);
+      if (value === undefined || value.length > remaining || value.length > space + token.length)
+        return token;
+      const output = escapeMarkdown
+        ? value.replace(/([\\*_~\[\]<>`])/g, "\\$1").replace(/[\r\n]+/g, " ")
+        : value;
+      if (output.length > space + token.length || output.length > remaining) return token;
+      remaining -= output.length;
+      space += token.length - output.length;
+      return output;
+    });
+  }
+  function rich(node: JSONContent): JSONContent {
+    if (node.type === "codeBlock" || node.marks?.some((m) => m.type === "code")) return node;
+    if (node.text) return { ...node, text: replace(node.text, 40000, false) };
+    return node.content ? { ...node, content: node.content.map(rich) } : node;
+  }
+  const fill = (b: Body) => (typeof b === "string" ? replace(b) : rich(b));
+  const d = { ...source };
+  for (const key of [
+    "brand",
+    "classification",
+    "header",
+    "footer",
+    "watermark",
+    "coverTitle",
+    "subtitle",
+    "confidentiality",
+  ] as const) {
+    if (source[key])
+      d[key] = replace(
+        source[key],
+        key === "confidentiality"
+          ? 1800
+          : key === "subtitle" || key === "coverTitle"
+            ? 300
+            : key === "watermark"
+              ? 55
+              : 110,
+      );
+  }
+  for (const key of ["summary", "scope", "exclusions", "method", "limits", "roadmap"] as const)
+    d[key] = fill(source[key]);
+  d.period = replace(source.period);
+  d.layout = source.layout?.map((s) => ({
+    ...s,
+    title: replace(s.title, 240),
+    body: fill(s.body),
+  }));
+  return d;
 }

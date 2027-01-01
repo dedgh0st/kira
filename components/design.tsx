@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { VariableField, PageControls, SectionGrip } from "./page-controls";
 import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 import {
   covers,
@@ -21,6 +23,7 @@ export default function Design({
   patch: (v: Partial<Report>) => void;
   logo?: (file: File) => void;
 }) {
+  const [over, hover] = useState<number>();
   const layout = plan(d);
   function change(key: string, fields: Partial<Section>) {
     patch({ layout: layout.map((s) => (s.key === key ? { ...s, ...fields } : s)) });
@@ -100,6 +103,20 @@ export default function Design({
             </button>
           ))}
         </div>
+        <VariableField
+          name="Cover title"
+          max={140}
+          placeholder="Use report title"
+          value={d.coverTitle ?? ""}
+          update={(coverTitle) => patch({ coverTitle })}
+        />
+        <VariableField
+          name="Subtitle"
+          max={180}
+          placeholder="Optional cover subtitle"
+          value={d.subtitle ?? ""}
+          update={(subtitle) => patch({ subtitle })}
+        />
         <div className="duo">
           <Field name="Company or studio" value={d.brand} update={(brand) => patch({ brand })} />
           <Field
@@ -161,26 +178,24 @@ export default function Design({
           Include table of contents
         </label>
       </div>
+      <PageControls d={d} patch={patch} />
       <div className="panel stack">
         <h2>Page details</h2>
         <small>For PDF and Word. Leave a field blank to hide its text.</small>
-        <label>
-          Header
-          <input
-            maxLength={90}
-            value={d.header ?? [d.brand, d.classification].filter(Boolean).join("    /    ")}
-            onChange={(e) => patch({ header: e.target.value })}
-          />
-        </label>
-        <label>
-          Footer
-          <input
-            maxLength={90}
-            value={d.footer ?? ""}
-            placeholder="Automatic · report type or ID and version"
-            onChange={(e) => patch({ footer: e.target.value })}
-          />
-        </label>
+        <VariableField
+          name="Header"
+          max={90}
+          value={d.header ?? ""}
+          placeholder="Automatic · brand and classification"
+          update={(header) => patch({ header })}
+        />
+        <VariableField
+          name="Footer"
+          max={90}
+          value={d.footer ?? ""}
+          placeholder="Automatic · report type or ID and version"
+          update={(footer) => patch({ footer })}
+        />
         <Button variant="outline" onClick={() => patch({ header: undefined, footer: undefined })}>
           Restore automatic header and footer
         </Button>
@@ -212,6 +227,18 @@ export default function Design({
       </div>
       <div className="panel stack">
         <h2>Document control</h2>
+        <VariableField
+          name="Confidentiality notice"
+          rows={3}
+          max={700}
+          value={d.confidentiality ?? ""}
+          placeholder="Optional notice after the cover"
+          update={(confidentiality) => patch({ confidentiality })}
+        />
+        <small>
+          Displayed in PDF and Word. Bounty Markdown omits the author variable and document
+          settings.
+        </small>
         {logo && (
           <label>
             Document ID
@@ -263,8 +290,14 @@ export default function Design({
           Hidden and empty sections stay out of exports.
         </p>
         {layout.map((s, i) => (
-          <div key={s.key}>
+          <div key={s.key} className="section-edit" data-section-index={i} data-target={over === i}>
             <div className="layout-row" data-hidden={s.hidden}>
+              <SectionGrip
+                title={s.title}
+                index={i}
+                hover={hover}
+                drop={(to) => shift(i, to - i)}
+              />
               <input
                 aria-label={"Section " + (i + 1) + " title"}
                 maxLength={120}
@@ -308,14 +341,25 @@ export default function Design({
                 </button>
               )}
             </div>
+            <label className="row break-toggle">
+              <input
+                type="checkbox"
+                aria-label={"New page before " + s.title}
+                checked={!!s.pageBreak}
+                disabled={s.hidden}
+                onChange={(e) => change(s.key, { pageBreak: e.target.checked })}
+              />
+              Start on a new page
+            </label>
             {!logo && s.key !== "findings" && (
-              <textarea
-                aria-label={s.title + " starter text"}
+              <VariableField
+                compact
+                name={s.title + " starter text"}
+                max={4000}
                 rows={2}
-                maxLength={4000}
                 placeholder="Optional starter text"
                 value={typeof s.body === "string" ? s.body : ""}
-                onChange={(e) => change(s.key, { body: e.target.value })}
+                update={(body) => change(s.key, { body })}
               />
             )}
           </div>
