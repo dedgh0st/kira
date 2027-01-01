@@ -36,7 +36,7 @@ test("v1 upgrade, workspace boundaries, backup and restore", (t) => {
   old.close();
   assert.equal(records()[0].doc.findings[0].status, "Open");
   assert.equal(records()[0].version, 5);
-  assert.equal(db().prepare("PRAGMA user_version").get().user_version, 3);
+  assert.equal(db().prepare("PRAGMA user_version").get().user_version, 4);
   login("Tester", crypto.randomUUID(), true);
   const entry = (name, kind, parentId = null) => ({
     name,

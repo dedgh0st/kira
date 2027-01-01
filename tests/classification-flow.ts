@@ -46,7 +46,8 @@ export async function classificationFlow(page: Page, testInfo: TestInfo) {
   await page.screenshot({ path: testInfo.outputPath("classification.png") });
 }
 export async function submissionFlow(page: Page, testInfo: TestInfo) {
-  await page.context().grantPermissions(["clipboard-write", "clipboard-read"]);
+  const chromium = testInfo.project.use.browserName === "chromium";
+  if (chromium) await page.context().grantPermissions(["clipboard-write", "clipboard-read"]);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByLabel("Finding title", { exact: true }).fill("Example reporting issue");
   await page.getByLabel("Steps to reproduce", { exact: true }).fill("Review the sample record.");
@@ -67,10 +68,12 @@ export async function submissionFlow(page: Page, testInfo: TestInfo) {
   }
   await page.screenshot({ path: testInfo.outputPath("bounty.png") });
   await button("Copy Markdown").click();
-  await expect(modal.getByRole("status")).toContainText("Copied Markdown");
-  const text = await page.evaluate(() => navigator.clipboard.readText());
+  const status = modal.getByRole("status");
+  if (chromium) await expect(status).toContainText("Copied Markdown");
+  else await expect(status).toContainText(/Copied Markdown|copy it manually/);
   await button("Markdown").click();
-  expect(await modal.locator("pre").textContent()).toBe(text);
+  const text = await modal.locator("pre").innerText();
+  if (chromium) expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
   await page.keyboard.press("Escape");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   const current = (await (await page.request.get("/api")).json()).records.find(

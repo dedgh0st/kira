@@ -3,8 +3,9 @@ import { canParent, entrySchema, preferences, type Entry, type Preferences } fro
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { schema, type RecordData, type Report } from "./model.ts";
+import { derive, rotate } from "../scripts/credentials.mts";
 
 let database: DatabaseSync | undefined;
 export function db() {
@@ -12,7 +13,7 @@ export function db() {
   const dir = path.resolve(/* turbopackIgnore: true */ process.env.KIRA_DATA || "data");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const sql = new DatabaseSync(path.join(dir, "kira.sqlite"));
-  if (Number(sql.prepare("PRAGMA user_version").get()?.user_version) > 3)
+  if (Number(sql.prepare("PRAGMA user_version").get()?.user_version) > 4)
     throw Error("Update Kira before opening this workspace");
   sql.exec(`
  PRAGMA busy_timeout=5000;
@@ -29,7 +30,11 @@ export function db() {
  CREATE TABLE IF NOT EXISTS preferences(singleton INTEGER PRIMARY KEY CHECK(singleton=1),brand TEXT,accent TEXT,classification TEXT);
  CREATE TABLE IF NOT EXISTS report_templates(id TEXT PRIMARY KEY,version INTEGER NOT NULL,body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS report_defaults(mode TEXT PRIMARY KEY,id TEXT NOT NULL);
- PRAGMA user_version=3;
+ CREATE TABLE IF NOT EXISTS picture_timers(id TEXT PRIMARY KEY REFERENCES pictures(id) ON DELETE CASCADE, touched INTEGER NOT NULL);
+ INSERT OR IGNORE INTO picture_timers SELECT id,unixepoch()*1000 FROM pictures;
+ CREATE TABLE IF NOT EXISTS maintenance(singleton INTEGER PRIMARY KEY CHECK(singleton=1),days INTEGER NOT NULL DEFAULT 0,last_run INTEGER NOT NULL DEFAULT 0,removed INTEGER NOT NULL DEFAULT 0);
+ INSERT OR IGNORE INTO maintenance(singleton) VALUES(1);
+ PRAGMA user_version=4;
  COMMIT;
  `);
   database = sql;
@@ -42,33 +47,43 @@ export function owner() {
 }
 export const digest = (data: Uint8Array | string) =>
   createHash("sha256").update(data).digest("hex");
-export function login(name: string, password: string, setup: boolean) {
+export function verifyPassword(password: string) {
   const who = owner();
-  if (setup === !!who || (who && who.until_ms > Date.now())) return;
-  const salt = who?.salt || randomBytes(24).toString("hex");
-  const secret = scryptSync(password, salt, 64, { N: 32768, maxmem: 64 * 1024 * 1024 });
-  if (!who) {
-    if (
-      !db()
-        .prepare("INSERT OR IGNORE INTO owner(singleton,name,salt,secret) VALUES (1,?,?,?)")
-        .run(name, salt, secret).changes
-    )
-      return;
-  } else if (!timingSafeEqual(secret, who.secret)) {
+  if (!who || who.until_ms > Date.now()) return false;
+  if (!timingSafeEqual(derive(password, who.salt), who.secret)) {
     db()
       .prepare(
         "UPDATE owner SET attempts=attempts+1, until_ms=CASE WHEN attempts>=4 THEN ? ELSE 0 END",
       )
       .run(Date.now() + 60000);
-    return;
+    return false;
   }
   db().exec("UPDATE owner SET attempts=0,until_ms=0");
-  db().prepare("DELETE FROM sessions WHERE expires<=?").run(Date.now());
-  const token = randomBytes(32).toString("hex");
-  db()
-    .prepare("INSERT INTO sessions VALUES (?,?)")
-    .run(digest(token), Date.now() + 43200000);
-  return token;
+  return true;
+}
+export function changePassword(current: string, next: string) {
+  return atomic(() => {
+    if (!verifyPassword(current)) return false;
+    rotate(db(), next);
+    return true;
+  });
+}
+export function login(name: string, password: string, setup: boolean) {
+  return atomic(() => {
+    if (setup) {
+      if (owner() || !password.trim()) return;
+      const salt = randomBytes(24).toString("hex");
+      db()
+        .prepare("INSERT INTO owner(singleton,name,salt,secret) VALUES (1,?,?,?)")
+        .run(name, salt, derive(password, salt));
+    } else if (!verifyPassword(password)) return;
+    db().prepare("DELETE FROM sessions WHERE expires<=?").run(Date.now());
+    const token = randomBytes(32).toString("hex");
+    db()
+      .prepare("INSERT INTO sessions VALUES (?,?)")
+      .run(digest(token), Date.now() + 43200000);
+    return token;
+  });
 }
 export function revisions(id: string) {
   return db()
@@ -114,19 +129,40 @@ function saveDraft(doc: Report, version: number, archived: boolean) {
     return !!sql
       .prepare("INSERT OR IGNORE INTO reports(id,doc,version,changed) VALUES (?,?,1,?)")
       .run(doc.id, json, Date.now()).changes;
+  const prev = sql.prepare("SELECT doc FROM reports WHERE id=? AND version=?").get(doc.id, version);
+  if (!prev) return false;
+  const next = pictureIds(doc);
+  // The grace period starts on removal, even if the original upload is much older.
+  for (const id of pictureIds(schema.parse(JSON.parse(String(prev.doc)))))
+    if (!next.has(id)) touchPicture(id);
   return !!sql
     .prepare(
       "UPDATE reports SET doc=?,version=version+1,changed=?,archived=? WHERE id=? AND version=?",
     )
     .run(json, Date.now(), Number(archived), doc.id, version).changes;
 }
+export function pictureIds(doc: Report) {
+  const ids = new Set(doc.findings.flatMap((f) => f.pictures.map((p) => p.id)));
+  if (doc.logo) ids.add(doc.logo);
+  return ids;
+}
+function touchPicture(id: string) {
+  db().prepare("INSERT OR REPLACE INTO picture_timers VALUES (?,?)").run(id, Date.now());
+}
 export function storePicture(report: string, data: Buffer, w: number, h: number) {
-  const sql = db();
-  const hash = digest(data);
-  sql
-    .prepare("INSERT OR IGNORE INTO pictures VALUES(?,?,?,?,?,?)")
-    .run(randomUUID(), report, hash, w, h, data);
-  return sql.prepare("SELECT id FROM pictures WHERE report=? AND digest=?").get(report, hash);
+  return atomic(() => {
+    const sql = db();
+    const hash = digest(data);
+    sql
+      .prepare("INSERT OR IGNORE INTO pictures VALUES(?,?,?,?,?,?)")
+      .run(randomUUID(), report, hash, w, h, data);
+    const row = sql
+      .prepare("SELECT id FROM pictures WHERE report=? AND digest=?")
+      .get(report, hash);
+    if (!row) throw Error("Picture unavailable");
+    touchPicture(String(row.id));
+    return row;
+  });
 }
 
 export function workspace() {
@@ -149,7 +185,7 @@ export function workspace() {
     }),
   };
 }
-function atomic<T>(task: () => T) {
+export function atomic<T>(task: () => T) {
   const sql = db();
   sql.exec("BEGIN IMMEDIATE");
   try {

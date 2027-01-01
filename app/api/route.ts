@@ -5,6 +5,8 @@ import sharp from "sharp";
 import { z } from "zod";
 import { entrySchema, preferences } from "@/lib/workspace";
 import {
+  changePassword,
+  verifyPassword,
   workspace,
   editEntry,
   editReportTemplate,
@@ -19,6 +21,8 @@ import {
   storePicture,
 } from "@/lib/store";
 import { schema, check, template } from "@/lib/model";
+import { encryptedBackup } from "@/lib/backup";
+import { maintenanceInfo, retentionDays, setRetention, runIfDue, cleanup } from "@/lib/maintenance";
 import { render } from "@/lib/exports";
 
 export const runtime = "nodejs";
@@ -49,6 +53,14 @@ export function GET(r: NextRequest) {
   const q = r.nextUrl.searchParams;
   const action = q.get("action");
   const signed = authorized(r);
+  if (signed && !action) {
+    try {
+      runIfDue();
+    } catch {
+      // A failed sweep must leave the workspace accessible for recovery.
+      console.warn("Kira could not check unused images. Review storage in Settings.");
+    }
+  }
   if (!action)
     return json(
       signed ? { setup: false, ...workspace(), records: records() } : { setup: !owner() },
@@ -116,6 +128,54 @@ export async function POST(r: NextRequest) {
     }
     if (!authorized(r))
       return fail("Session expired. Sign in again in another tab, then retry.", 401);
+    if (action === "maintenance") return json(maintenanceInfo(getToken(r)));
+    if (action === "revoke") {
+      db().prepare("DELETE FROM sessions WHERE hash<>?").run(getToken(r));
+      return json({ ok: true });
+    }
+    if (["password", "backup", "retention", "cleanup"].includes(action ?? "")) {
+      const input = JSON.parse((await limited(r, 4096)).toString());
+      if (!authorized(r)) return fail("Sign in again to continue.", 401);
+      const secret = z.string().min(12).max(256);
+      const current = secret.parse(input.password);
+      const denied = () => fail("Check your current password or retry in a minute.", 403);
+      if (action === "password") {
+        const next = secret.parse(input.next);
+        if (current === next || !next.trim()) return fail("Choose a different password.");
+        if (!changePassword(current, next)) return denied();
+        const res = json({ ok: true });
+        res.cookies.delete("kira");
+        return res;
+      }
+      if (!verifyPassword(current)) return denied();
+      if (action === "backup") {
+        const passphrase = secret.parse(input.passphrase);
+        if (current === passphrase || passphrase.trim().length < 12)
+          return fail("Use a separate backup passphrase of at least 12 characters.");
+        const body = await encryptedBackup(passphrase);
+        if (!body) return fail("A backup is already running. Retry shortly.", 409);
+        const name =
+          "Kira-" + new Date().toISOString().slice(0, 19).replaceAll(":", "-") + ".sqlite.age";
+        return new Response(body, {
+          headers: {
+            ...headers,
+            "Content-Type": "application/octet-stream",
+            "Content-Disposition": 'attachment; filename="' + name + '"',
+          },
+        });
+      }
+      if (action === "retention") setRetention(retentionDays.parse(input.days));
+      else if (
+        !cleanup(
+          z
+            .string()
+            .regex(/^[a-f0-9]{64}$/)
+            .parse(input.preview),
+        )
+      )
+        return fail("Unused images changed. Refresh storage and review the new count.", 409);
+      return json({ ok: true });
+    }
     if (action === "logout") {
       db().prepare("DELETE FROM sessions WHERE hash=?").run(getToken(r));
       const res = json({ ok: true });

@@ -106,7 +106,7 @@ test("v2 migration, stale edits, independent defaults and snapshot isolation", (
   const input = { op: "save", id, version: 0, data };
   assert.equal(editReportTemplate(input), undefined);
   assert.equal(db().prepare("SELECT body FROM templates WHERE id='legacy'").get().body, "finding");
-  assert.equal(db().prepare("PRAGMA user_version").get().user_version, 3);
+  assert.equal(db().prepare("PRAGMA user_version").get().user_version, 4);
   assert.ok(editReportTemplate(input));
   assert.ok(
     editReportTemplate({ ...input, id: crypto.randomUUID(), data: { ...data, name: "platform" } }),

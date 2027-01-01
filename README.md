@@ -26,7 +26,7 @@ For development use `pnpm dev`. For Docker use `docker compose up --build -d`. C
 - A new report suggests its client's name. The name in an existing report is independent of its workspace location. Internal notes and engagement assets are searchable locally and stay out of exports. Copy only the intended scope into the report.
 - **Findings** filters by severity and tracking status. Changing the status creates a report revision. The status appears in new exports. Open, Retest, Fixed and Accepted Risk are manual decisions separate from individual retest results. Review older findings after upgrading. They start as Open.
 - **Quick search** opens with Cmd+K or Ctrl+K. Use the arrow keys and Enter to open an active report, finding or directory item, or jump to a workspace page. Search runs in the browser. The editor saves pending changes before opening search.
-- **Library** manages reusable finding text. **Report templates** manages designs, section outlines and defaults for new reports. **Settings** changes the author name and branding defaults for future reports.
+- **Library** manages reusable finding text. **Report templates** manages designs, section outlines and defaults for new reports. **Settings** manages the profile, branding defaults, sessions, encrypted backups and image retention.
 
 ## Report templates
 
@@ -89,7 +89,7 @@ In **Bug bounty**, select Responsible disclosure, HackerOne, Bugcrowd or Intigri
 Open a finding and select, drop or paste one or more PNG or JPEG images. Each finding can hold up to 40 images. The studio opens one image at a time. **Preview** shows the final frame. **Apply** uploads that frame and advances to the next image. **Skip** discards the current image. **Cancel** discards the remaining queue and leaves previously applied images in place.
 
 - Draw shapes and arrows, write a label, add consecutive step numbers, highlight text or use the pen. Use **Select** to move an object, drag its lower-right handle to resize it or change its settings. Drag with **Crop** to keep a region. Undo restores the previous frame while the studio is open.
-- Use **Spotlight** to dim the background or **Magnify** to enlarge a detail. Cover sensitive data with **Redact**. It paints an opaque mask before effects sample any pixels and again after rendering. Blur requires browser support for canvas filters.
+- Use **Spotlight** to dim the background or **Magnify** to enlarge a detail. Cover sensitive data with **Redact**. It paints an opaque mask before effects sample any pixels and again after rendering. Browsers without canvas filters use a local box blur on the masked pixels. Blur can look different across browsers.
 - Tool shortcuts appear beside their names on desktop. Press V to select, D to redact, T for text or C to crop. Press + or − to zoom and 0 to fit. Click the zoom percentage for actual size. Use Cmd/Ctrl+Z to undo and Cmd/Ctrl+Shift+Z to redo. Delete removes the selection. Text input keeps its own shortcuts.
 - Add a caption and review each saved image. Drag the grip or use the arrows to reorder figures. Numbers follow the new order. Open a thumbnail to view it full screen, use the arrow keys to change images and choose **Download PNG** to save an individual figure. Reopening an image for editing starts with the saved pixels and an empty undo history.
 
@@ -100,9 +100,55 @@ Open a finding and select, drop or paste one or more PNG or JPEG images. Each fi
 - Removing or replacing an image in a draft does not guarantee erasure of previously uploaded copies, final reports, downloads or backups. If a secret was ever visible in a saved image, revoke it and review every retained copy.
 - Protect the host, storage volume, clipboard and exports. The database and downloaded reports are plaintext. Use encrypted storage and a secure delivery channel. Quality checks do not detect every secret. Use synthetic evidence until you have validated the workflow for your environment.
 
+## Sessions and owner recovery
+
+Open **Settings → Security** to review session expiry times, sign out other sessions or change the owner password. Save edits first. A password change requires the current password and ends every session. Already downloaded data and content displayed in other tabs can remain visible.
+
+If you forget the password, stop the service, make a protected backup and use the host console. The reset command needs write access to the data directory and signs out every session. In Bash, with shell tracing off, run the following from the app directory. Use a unique password of 12–256 characters.
+
+```bash
+set +x
+read -rs -p 'New owner password: ' next_password
+printf '\n'
+printf '%s' "$next_password" | node scripts/reset-password.mjs
+unset next_password
+```
+
+For Compose, replace the command after the pipe with `docker compose run --rm -T kira node scripts/reset-password.mjs`. Restart the original service after the reset. There is no remote reset endpoint. Access to the host or volume grants control of the workspace.
+
+## Image retention
+
+**Settings → Storage & backup** shows sizes for images and final exports. Unused images include replaced logos, removed evidence and completed uploads that were never attached. Counts are logical sizes. SQLite may reuse freed pages without shrinking its file.
+
+- Automatic cleanup starts **off**. Select 7, 30 or 90 days, review the change and confirm with the owner password. The first signed-in workspace load at least 24 hours after the policy change or previous run triggers the next check. An idle installation does no background work.
+- **Review cleanup** lets you manually delete unused images after 24 hours, even when automatic cleanup is off. Confirm the count and size before entering the owner password. A changed selection requires a fresh review. Linking an image protects it immediately. Removal or another upload of the same image restarts its grace period.
+- Kira checks every saved draft, archived report, logo and final snapshot in a transaction before deleting anything. Cleanup never deletes reports or final files. Disconnecting an image in a draft leaves earlier finals intact. An unreadable report or a missing reference stops cleanup.
+- Take a backup before changing policy. Deletion is permanent in the active workspace. Copies in backups and exported files have their own lifetimes. Keep encrypted backups on a separate volume, verify regularly and dispose of copies under the engagement's retention policy.
+
 ## Backup and restore
 
-Before upgrading, make an encrypted backup using the previous version. The first database connection upgrades schema versions 1 and 2 to version 3 in a transaction. It adds missing workspace tables and separate report template and default tables. Existing report documents, finding templates and final files are preserved. The restore script accepts versions 1 through 3. For rollback, stop the service and restore the pre-upgrade backup into a fresh directory using the previous release. Keep the upgraded volume separate so newer revisions remain recoverable.
+Before upgrading, make and verify an encrypted backup with the previous release. The first connection upgrades schema versions 1 through 3 to version 4 in a transaction. It keeps existing reports, templates, pictures and final files. Version 4 adds an image timer table and a retention policy. All existing images get a fresh grace period on migration. Restore supports versions 1 through 4. For rollback, stop the service and restore the pre-upgrade copy into a new directory using the previous release. Keep the upgraded volume separate.
+
+### Download from Settings
+
+1. Open **Settings → Storage & backup → Create encrypted backup** on the trusted local host. Enter the owner password and a separate high-entropy passphrase of 12–256 characters. Store it in a password manager. Kira cannot recover it.
+2. The server stages a consistent private SQLite snapshot, checks the copy, removes sessions and encrypts it with [age](https://age-encryption.org/) before download. The backup includes the owner password hash, templates, retention policy, reports and all stored images, including unused images. The browser buffers the encrypted file. For large workspaces use the streaming CLI below.
+3. Install the age CLI on the recovery host. Use a private, encrypted filesystem with space for the temporary plaintext and restored database. Run these commands from Kira's directory in Bash. Change the file path and use a fresh recovery directory.
+
+```bash
+set -eo pipefail
+umask 077
+staging=$(mktemp -d "$HOME/.kira-restore.XXXXXXXX")
+age -d -o "$staging/copy.sqlite" "$HOME/Downloads/backup.sqlite.age"
+node scripts/storage.mjs verify < "$staging/copy.sqlite"
+KIRA_DATA="$HOME/kira-restored" node scripts/storage.mjs restore < "$staging/copy.sqlite"
+rm -- "$staging/copy.sqlite"
+rmdir -- "$staging"
+```
+
+Check the exit status of decryption before using any output. If interrupted, remove leftover plaintext from the private staging directory. Compare the counts and combined SHA-256 digest of images and final files printed by verify and restore. Verification checks database integrity, foreign keys, picture references, image digests and basic final file signatures. Open the restored reports and compare sample downloads with trusted originals. Restored sessions are empty. Sign in with the owner password from the backup. A restored automatic policy waits at least 24 hours before the next cleanup.
+
+### Command-line backups
 
 The storage utility creates a consistent SQLite snapshot and removes active sessions from the snapshot. It streams plaintext through the pipe. Use GnuPG on the host and protect its passphrase separately. Keep backups outside the repository. Temporary staging files are created under the data directory.
 
@@ -123,11 +169,14 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
-pnpm exec playwright install chromium
+pnpm exec playwright install --with-deps chromium webkit
 pnpm test:e2e
+KIRA_BROWSER=webkit pnpm test:e2e
 pnpm audit --prod
 ```
 
 Set `KIRA_CHROMIUM` to use an existing Chromium executable. Playwright creates a fresh temporary database and runs on loopback port 3276.
 
-See [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). Remaining work includes automated retention, broader cross-browser tests and CI. This branch has no new project license or public deployment.
+GitHub Actions runs the checks and a separate Compose smoke test on pushes and pull requests targeting `rewrite/solo`. The browser suites run sequentially with separate temporary databases. Chromium also verifies the system clipboard. WebKit checks the copy status or manual fallback and matches Markdown against the exported ZIP.
+
+See [implementation phases](docs/PHASES.md), [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). This branch has no new project license or public deployment.

@@ -1,6 +1,6 @@
 # Kira · Backlog rewrite
 
-**Draf 0.2** · [Persyaratan produk](KIRA-PRD.md) · Semua tiket masih dalam perencanaan.
+**Draf 0.2** · [Persyaratan produk](KIRA-PRD.md) · Backlog awal. Lihat [fase implementasi](PHASES.md) untuk progres di branch `rewrite/solo`.
 
 **Cara membaca.** S1–S6 merujuk pada cerita pengguna dalam PRD. Angka di kolom dependensi merujuk pada nomor tiket Kira. M0 dan M1 membuktikan alur inti, M2 menandai kesiapan pemakaian pribadi, M3 menyiapkan v1.0. Urutan ditentukan oleh dependensi dan risiko. Estimasi waktu menunggu keputusan teknis awal.
 

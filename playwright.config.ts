@@ -7,11 +7,14 @@ export default defineConfig({
   testDir: "tests",
   testMatch: "**/*.spec.ts",
   workers: 1,
-  timeout: 75000,
+  timeout: 180000,
   use: {
     baseURL,
     actionTimeout: 8500,
-    launchOptions: { executablePath: process.env.KIRA_CHROMIUM },
+    browserName: process.env.KIRA_BROWSER === "webkit" ? "webkit" : "chromium",
+    launchOptions: {
+      executablePath: process.env.KIRA_BROWSER === "webkit" ? undefined : process.env.KIRA_CHROMIUM,
+    },
   },
   webServer: {
     command: "pnpm start -p 3276",

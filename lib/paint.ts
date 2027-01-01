@@ -87,6 +87,29 @@ function context(canvas: HTMLCanvasElement) {
   return ctx;
 }
 
+// WebKit lacks canvas filters. Blur RGB in place, one masked scanline at a time.
+export function boxBlur({ data, width, height }: ImageData, radius: number) {
+  const line = new Uint8Array(Math.max(width, height));
+  function pass(lines: number, length: number, offset: number, stride: number) {
+    for (let row = 0; row < lines; row++) {
+      for (let channel = 0; channel < 3; channel++) {
+        const start = row * offset + channel;
+        for (let i = 0; i < length; i++) line[i] = data[start + i * stride];
+        let total = 0,
+          left = 0,
+          right = 0;
+        for (let i = 0; i < length; i++) {
+          while (right < length && right <= i + radius) total += line[right++];
+          if (left < i - radius) total -= line[left++];
+          data[start + i * stride] = total / (right - left);
+        }
+      }
+    }
+  }
+  pass(height, width, width * 4, 4);
+  pass(width, height, 4, width * 4);
+}
+
 // Effects only read the already cropped, masked canvas, never the source bitmap.
 function filter(ctx: CanvasRenderingContext2D, s: Shape, crop: Box) {
   const b = bounds(s);
@@ -123,8 +146,13 @@ function filter(ctx: CanvasRenderingContext2D, s: Shape, crop: Box) {
   small.imageSmoothingQuality = "high";
   small.drawImage(ctx.canvas, x - crop.x, y - crop.y, w, h, 0, 0, sample.width, sample.height);
   if (s.tool === "Blur") {
-    if (typeof ctx.filter !== "string")
-      throw Error("Blur is unavailable in this browser. Undo and use Redact.");
+    if (typeof ctx.filter !== "string") {
+      const pixels = small.getImageData(0, 0, sample.width, sample.height);
+      boxBlur(pixels, size);
+      small.putImageData(pixels, 0, 0);
+      ctx.drawImage(sample, x, y, w, h);
+      return;
+    }
     ctx.beginPath();
     ctx.rect(x, y, w, h);
     ctx.clip();

@@ -414,3 +414,119 @@ dialog .search {
     margin: 0;
   }
 }
+
+.settings-tabs {
+  border-bottom: 1px solid var(--line);
+  gap: 24px;
+}
+.settings-tabs button,
+.policy-state,
+.settings-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-tabs button {
+  padding: 0 2px 13px;
+  color: var(--dim);
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+}
+.settings-tabs button[aria-pressed="true"] {
+  color: var(--green);
+  border-color: currentColor;
+}
+.settings-icon,
+.policy-state {
+  padding: 8px;
+  background: #e5f5ee;
+  color: var(--green);
+  border-radius: 9px;
+}
+.policy-state {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 560;
+  border-radius: 30px;
+}
+.storage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.storage-total {
+  font-size: 30px;
+  letter-spacing: -0.045em;
+}
+.usage-bar {
+  display: flex;
+  height: 10px;
+  background: #eef2f1;
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 12px 0 16px;
+  gap: 2px;
+}
+.usage-item {
+  padding: 4px 0;
+  font-size: 13px;
+}
+.usage-item span {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.backup-card p,
+.retention-card p {
+  margin: 0;
+}
+.backup-card details {
+  margin-top: auto;
+  font-size: 13px;
+}
+.backup-card summary {
+  color: var(--green);
+  font-weight: 560;
+}
+.backup-card details p {
+  margin-top: 10px;
+}
+.retention-card {
+  grid-column: 1 / -1;
+}
+.retention-options {
+  align-items: end;
+  gap: 15px;
+}
+.retention-options select {
+  padding: 7px 12px;
+}
+.retention-options button {
+  height: 38px;
+}
+.cleanup {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+@media (max-width: 950px) {
+  .storage-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .settings-tabs {
+    gap: 14px;
+  }
+  .settings-tabs button {
+    font-size: 12px;
+    padding-inline: 0;
+  }
+  .settings-tabs svg {
+    display: none;
+  }
+  .settings .panel {
+    padding: 18px;
+  }
+}

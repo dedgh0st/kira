@@ -1,4 +1,5 @@
 "use client";
+import { SettingsPanels } from "./maintenance";
 import { useState, useEffect } from "react";
 import {
   LogOut,
@@ -419,7 +420,9 @@ export default function Workspace({
             />
           )}
           {page === "Settings" && (
-            <Settings initial={prefs} save={(p) => submit("preferences", p)} />
+            <SettingsPanels>
+              <Settings initial={prefs} save={(p) => submit("preferences", p)} />
+            </SettingsPanels>
           )}
           {page === "Report templates" && (
             <Templates

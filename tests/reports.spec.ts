@@ -1,3 +1,4 @@
+import { maintenanceFlow } from "./maintenance-flow";
 import { templateFlow } from "./template-flow";
 import { studioFlow } from "./studio-flow";
 import { classificationFlow, submissionFlow } from "./classification-flow";
@@ -252,5 +253,6 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   await expect(label("Affected assets or endpoints")).toHaveValue("");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await templateFlow(page, testInfo);
+  await maintenanceFlow(page, request, password, testInfo);
   expect(errors).toEqual([]);
 });
