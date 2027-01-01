@@ -1,0 +1,59 @@
+name: Kira solo
+
+on:
+  push:
+    branches: [rewrite/solo]
+  pull_request:
+    branches: [rewrite/solo]
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.3
+      - run: corepack enable && corepack install --global pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Chromium
+        run: pnpm test:e2e
+      - name: WebKit
+        run: KIRA_BROWSER=webkit pnpm test:e2e
+      - run: pnpm audit --prod
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: docker compose up --build -d
+      - name: Check private first run and restart
+        run: |
+          for attempt in 1 2
+          do
+            curl --retry 15 --retry-connrefused --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:3000/api | grep -q '"setup":true'
+            curl -fsS http://127.0.0.1:3000/fonts/LiberationSerif-Regular.ttf >/dev/null
+            if [ "$attempt" = 1 ]
+            then
+              docker compose restart kira
+            fi
+          done
+      - if: always()
+        run: docker compose down --volumes
