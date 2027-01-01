@@ -259,7 +259,7 @@ export function check(doc: Report) {
       const item = label + "Image " + (j + 1);
       if (!p.reviewed) errors.push(item + " needs a privacy review");
       if (!p.caption.trim()) warnings.push(item + " has no caption");
-      if (p.pixelated) warnings.push(item + " uses pixelation. Check for visible secrets.");
+      if (p.pixelated) warnings.push(item + " uses pixelation or blur. Check for visible secrets.");
     });
   });
   return { errors, warnings };

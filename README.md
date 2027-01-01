@@ -54,9 +54,18 @@ New pentests include analytics and document control by default. Turn them on for
 
 In **Bug bounty**, select Responsible disclosure, HackerOne, Bugcrowd or Intigriti when creating a report or in **Submission preview**. Inspect the draft, switch to Markdown or use **Copy Markdown**. The ZIP uses the same text and includes the evidence files. Attach images and adapt the text to each program manually. These are local writing templates, with no platform login, automatic submission or guarantee of identical rendering. Bounty Markdown omits the report author, tracking status, retests and business priority. PDF and Word remain full reports.
 
+## Evidence Studio
+
+Open a finding and select, drop or paste one or more PNG or JPEG images. Each finding can hold up to 40 images. The studio opens one image at a time. **Preview** shows the final frame. **Apply** uploads that frame and advances to the next image. **Skip** discards the current image. **Cancel** discards the remaining queue and leaves previously applied images in place.
+
+- Draw shapes and arrows, write a label, add consecutive step numbers, highlight text or use the pen. Use **Select** to move an object, drag its lower-right handle to resize it or change its settings. Drag with **Crop** to keep a region. Undo restores the previous frame while the studio is open.
+- Use **Spotlight** to dim the background or **Magnify** to enlarge a detail. Cover sensitive data with **Redact**. It paints an opaque mask before effects sample any pixels and again after rendering. Blur requires browser support for canvas filters.
+- Tool shortcuts appear beside their names on desktop. Press V to select, D to redact, T for text or C to crop. Press + or − to zoom and 0 to fit. Click the zoom percentage for actual size. Use Cmd/Ctrl+Z to undo and Cmd/Ctrl+Shift+Z to redo. Delete removes the selection. Text input keeps its own shortcuts.
+- Add a caption and review each saved image. Drag the grip or use the arrows to reorder figures. Numbers follow the new order. Open a thumbnail to view it full screen, use the arrow keys to change images and choose **Download PNG** to save an individual figure. Reopening an image for editing starts with the saved pixels and an empty undo history.
+
 ## Data handling
 
-- Editing runs in browser memory. Cancel discards local edits. Apply uploads a flattened PNG. Pixelation may leave information readable. A solid mask overwrites selected pixels in the rendered image. It cannot hide anything outside the selection. The source file and system clipboard remain under your control.
+- Editing runs in browser memory. Cancel discards local edits. Apply uploads a flattened PNG. Pixelation and blur may leave information readable. A solid mask overwrites selected pixels in the rendered image. It cannot hide anything outside the selection. The source file and system clipboard remain under your control.
 - Images accept PNG and JPEG up to 24 MiB and 16 megapixels. Uploaded renders are limited to 32 MiB. Keep individual assessments small while testing. Rendering runs in memory.
 - Removing or replacing an image in a draft does not guarantee erasure of previously uploaded copies, final reports, downloads or backups. If a secret was ever visible in a saved image, revoke it and review every retained copy.
 - Protect the host, storage volume, clipboard and exports. The database and downloaded reports are plaintext. Use encrypted storage and a secure delivery channel. Quality checks do not detect every secret. Use synthetic evidence until you have validated the workflow for your environment.

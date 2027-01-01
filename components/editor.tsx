@@ -12,7 +12,6 @@ import {
   ClipboardCopy,
   FileCheck2,
   ImagePlus,
-  Scan,
   Trash2,
   Download,
   History,
@@ -24,7 +23,6 @@ import { Button } from "./ui/button";
 import {
   type RecordData,
   type Finding,
-  type Evidence,
   type Report,
   newFinding,
   levels,
@@ -42,7 +40,7 @@ import {
   findingLabel,
 } from "@/lib/model";
 import { send, imageURL, message, download } from "@/lib/client";
-import { decode } from "@/lib/paint";
+import { Figures, Session, type Queue } from "./evidence";
 import Library from "./library";
 import Design from "./design";
 import { Rich, Formatted } from "./rich";
@@ -51,7 +49,6 @@ import type { Entry } from "@/lib/workspace";
 import { Identity, Scoring, Classification } from "./finding-tools";
 import { Submission } from "./submission";
 import { Executive, Summary, DocumentControl, ReportCover } from "./report-preview";
-import Studio from "./studio";
 
 function move<T>(list: T[], index: number, delta: number) {
   const copy = list.slice();
@@ -142,7 +139,7 @@ export default function Editor({
     [warning, notify] = useState("");
   const [finals, freeze] = useState(record.finals),
     [preview, view] = useState(false);
-  const [edit, studio] = useState<{ img: ImageBitmap; old?: Evidence; logo?: boolean }>();
+  const [edit, studio] = useState<Queue>();
   const picker = useRef<HTMLInputElement>(null);
   const [library, browse] = useState(false);
   const f = d.findings.find((item) => item.id === id),
@@ -158,9 +155,6 @@ export default function Editor({
   }
   function change(fields: Partial<Finding>) {
     patch({ findings: d.findings.map((item) => (item.id === id ? { ...item, ...fields } : item)) });
-  }
-  function pic(key: string, fields: Partial<Evidence>) {
-    if (f) change({ pictures: f.pictures.map((p) => (p.id === key ? { ...p, ...fields } : p)) });
   }
   function insert(item: Finding) {
     browse(false);
@@ -202,18 +196,22 @@ export default function Editor({
       f && <Field name={label} value={f[key]} update={(v) => change({ [key]: v })} rows={rows} />
     );
   }
-  async function load(file: Blob, old?: Evidence, logo = false) {
-    try {
-      notify("");
-      const img = await decode(file);
-      studio({ img, old, logo });
-    } catch (e) {
-      notify(message(e));
+  function load(files: FileList) {
+    if (!f || !files.length || edit) return;
+    if (files.length + f.pictures.length > 40) {
+      notify("A finding can contain up to 40 images.");
+      return;
     }
+    notify("");
+    studio({ files: Array.from(files), index: 0, finding: f.id });
   }
   function close() {
-    edit?.img.close();
     studio(undefined);
+  }
+  function advance() {
+    if (edit && edit.files.length > 1)
+      studio({ ...edit, files: edit.files.slice(1), index: edit.index + 1 });
+    else close();
   }
   async function apply(blob: Blob, pixelated: boolean) {
     if (edit?.logo) {
@@ -223,7 +221,7 @@ export default function Editor({
       close();
       return;
     }
-    if (!f || !edit) throw Error("Choose a finding first");
+    if (!f || !edit || edit.finding !== f.id) throw Error("Choose a finding first");
     if (!edit.old && f.pictures.length >= 40) throw Error("A finding can contain up to 40 images.");
     const res = await send("image&id=" + d.id, blob);
     const key = (await res.json()).id;
@@ -238,7 +236,7 @@ export default function Editor({
       if (edit.old && f.pictures.some((item) => item.id === edit.old?.id))
         throw Error("This result duplicates another image in this finding.");
       await flush();
-      close();
+      advance();
       return;
     }
     change({
@@ -247,7 +245,7 @@ export default function Editor({
         : [...others, p],
     });
     await flush();
-    close();
+    advance();
   }
   async function run(task: () => Promise<void>) {
     working(true);
@@ -296,10 +294,10 @@ export default function Editor({
       className="shell"
       onPasteCapture={(e) => {
         if (preview || !f || edit || document.querySelector("dialog[open]") || busy) return;
-        const file = e.clipboardData.files[0];
-        if (file) {
+        const files = e.clipboardData.files;
+        if (files.length) {
           e.preventDefault();
-          load(file);
+          load(files);
         }
       }}
       onDragOver={(e) => e.preventDefault()}
@@ -313,7 +311,7 @@ export default function Editor({
           !busy &&
           e.dataTransfer.files[0]
         )
-          load(e.dataTransfer.files[0]);
+          load(e.dataTransfer.files);
       }}
     >
       <aside className="rail">
@@ -465,10 +463,12 @@ export default function Editor({
                     <Formatted value={v} />
                   </div>
                 ))}
-                {item.pictures.map((p) => (
+                {item.pictures.map((p, j) => (
                   <figure key={p.id}>
                     <img src={imageURL(p.id)} alt={p.caption} />
-                    <figcaption>{p.caption}</figcaption>
+                    <figcaption>
+                      Figure {i + 1}.{j + 1} {p.caption}
+                    </figcaption>
                   </figure>
                 ))}
               </section>
@@ -484,7 +484,11 @@ export default function Editor({
         ) : (
           <fieldset disabled={busy || !!edit} className="desk editor stack">
             {design ? (
-              <Design d={d} patch={patch} logo={(file) => load(file, undefined, true)} />
+              <Design
+                d={d}
+                patch={patch}
+                logo={(file) => studio({ files: [file], index: 0, logo: true })}
+              />
             ) : !f ? (
               <>
                 <div>
@@ -641,82 +645,32 @@ export default function Editor({
                   <input
                     hidden
                     ref={picker}
+                    multiple
                     type="file"
                     accept="image/png,image/jpeg"
                     onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) load(file);
+                      if (e.target.files) load(e.target.files);
                       e.target.value = "";
                     }}
                   />
                   <button type="button" className="drop" onClick={() => picker.current?.click()}>
                     <ImagePlus />
-                    <strong>Choose a screenshot, drag or paste</strong>
+                    <strong>Choose screenshots, drag or paste</strong>
                     <small>PNG or JPEG · Only the edited image is uploaded after Apply</small>
                   </button>
-                  {f.pictures.map((p, i) => (
-                    <div className="stack" key={p.id}>
-                      <img
-                        className="evidence"
-                        src={imageURL(p.id)}
-                        alt={p.caption || "Evidence"}
-                      />
-                      <div className="row wrap">
-                        <Button
-                          variant="outline"
-                          onClick={() =>
-                            run(async () => {
-                              const response = await fetch(imageURL(p.id));
-                              await load(await response.blob(), p);
-                            })
-                          }
-                        >
-                          <Scan />
-                          Edit image
-                        </Button>
-                        <Button
-                          title="Earlier"
-                          variant="ghost"
-                          disabled={!i}
-                          onClick={() => change({ pictures: move(f.pictures, i, -1) })}
-                        >
-                          <ArrowUp />
-                        </Button>
-                        <Button
-                          title="Later"
-                          variant="ghost"
-                          disabled={i === f.pictures.length - 1}
-                          onClick={() => change({ pictures: move(f.pictures, i, 1) })}
-                        >
-                          <ArrowDown />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          onClick={() => {
-                            if (confirm("Remove this image from the draft?"))
-                              change({ pictures: f.pictures.filter((x) => x.id !== p.id) });
-                          }}
-                        >
-                          <Trash2 />
-                          Remove
-                        </Button>
-                      </div>
-                      <Field
-                        name={"Figure " + (index + 1) + "." + (i + 1)}
-                        value={p.caption}
-                        update={(caption) => pic(p.id, { caption })}
-                        placeholder="Describe what this image shows"
-                      />
-                      <label className="row">
-                        <input
-                          type="checkbox"
-                          checked={p.reviewed}
-                          onChange={(e) => pic(p.id, { reviewed: e.target.checked })}
-                        />
-                        I checked this image for sensitive information
-                      </label>
-                    </div>
-                  ))}
+                  <Figures
+                    key={f.id}
+                    pictures={f.pictures}
+                    number={index + 1}
+                    update={(pictures) => change({ pictures })}
+                    edit={(p) =>
+                      run(async () => {
+                        const response = await fetch(imageURL(p.id));
+                        if (!response.ok) throw Error("Unable to open this image.");
+                        studio({ files: [await response.blob()], index: 0, old: p, finding: f.id });
+                      })
+                    }
+                  />
                 </div>
                 <div className="panel stack">
                   {field("remediation", "Remediation", 3)}
@@ -803,7 +757,9 @@ export default function Editor({
           </fieldset>
         )}
       </section>
-      {edit && <Studio img={edit.img} close={close} apply={apply} />}
+      {edit && (
+        <Session key={edit.index} queue={edit} close={close} advance={advance} apply={apply} />
+      )}
       {review && (
         <Modal
           title="Review & export"

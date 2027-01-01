@@ -276,7 +276,6 @@ em {
   margin: 20px 12px 9px;
 }
 .rail button,
-.tools button,
 .report > button:first-child {
   display: flex;
   min-width: 0;
@@ -445,8 +444,7 @@ sup {
   margin-bottom: 14px;
 }
 .mode[aria-pressed="true"],
-.drop:hover,
-.tools button[aria-pressed="true"] {
+.drop:hover {
   background: #effbf6;
   border-color: var(--green);
   color: var(--green);
@@ -514,68 +512,6 @@ pre {
   padding: 15px;
   margin-top: 10px;
   font-size: 12px;
-}
-.studio[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: min(1300px, 96vw);
-  height: 94dvh;
-  max-height: 94dvh;
-  padding: 18px;
-}
-.tools {
-  display: flex;
-  gap: 6px;
-  overflow: auto;
-  flex: none;
-}
-.tools button {
-  border: 1px solid var(--line);
-  font-size: 13px;
-  color: var(--ink);
-  gap: 6px;
-  padding: 9px 11px;
-}
-.controls {
-  font-size: 12px;
-  gap: 5px;
-}
-.controls input[type="color"] {
-  width: 30px;
-  height: 32px;
-  margin-right: 12px;
-  cursor: pointer;
-}
-.controls input[type="range"] {
-  width: 90px;
-}
-.art {
-  flex: 1;
-  min-height: 130px;
-  background:
-    radial-gradient(#aebdba 0.7px, transparent 0.9px) 0 0 / 13px 13px,
-    #eaf0ee;
-  overflow: auto;
-  display: flex;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 16px;
-}
-.selection {
-  position: absolute;
-  pointer-events: none;
-  outline: 2px dashed #1572ea;
-}
-.selection:after {
-  content: "";
-  position: absolute;
-  bottom: -5px;
-  right: -5px;
-  width: 10px;
-  height: 10px;
-  border: 1px solid white;
-  background: #1572ea;
 }
 @media (max-width: 850px) {
   .shell,
@@ -671,10 +607,6 @@ pre {
   }
   .editor > .spread {
     flex-wrap: wrap;
-  }
-  .studio[open] {
-    padding: 10px;
-    gap: 8px;
   }
 }
 .field-label,

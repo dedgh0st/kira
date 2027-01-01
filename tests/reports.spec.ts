@@ -1,3 +1,4 @@
+import { studioFlow } from "./studio-flow";
 import { classificationFlow, submissionFlow } from "./classification-flow";
 import { workspaceFlow } from "./workspace-flow";
 import { test, expect } from "@playwright/test";
@@ -122,8 +123,10 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   async function redact(color: string) {
     await upload(color);
     await page.getByTitle("Zoom in").click();
+    await draw("Magnify", 35, 25, 145, 95);
     await draw("Pixelate", 45, 40, 150, 70);
     await draw("Redact", 75, 45, 60, 50);
+    await draw("Blur", 60, 30, 100, 85);
     await draw("Rectangle", 180, 25, 80, 70);
     await draw("Arrow", 310, 70, -40, -12);
     await page.getByRole("dialog").getByTitle("Undo").click();
@@ -230,6 +233,7 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   ).toBeTruthy();
   await page.setViewportSize({ width: 1280, height: 720 });
   await submissionFlow(page, testInfo);
+  await studioFlow(page, testInfo);
   await button("Finding library").click();
   await button("New template").click();
   await page.getByRole("dialog").getByLabel("Title").fill("Template test");
