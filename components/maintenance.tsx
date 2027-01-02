@@ -1,5 +1,6 @@
 "use client";
 
+import { settingsTabs, type SettingsTab } from "./account-menu";
 import { useReveal } from "./ui/motion";
 import { useEffect, useState } from "react";
 import {
@@ -9,10 +10,7 @@ import {
   LockKeyhole,
   Monitor,
   RefreshCw,
-  ShieldCheck,
   Trash2,
-  Database,
-  UserRound,
 } from "lucide-react";
 import { download, message, send } from "@/lib/client";
 import type { MaintenanceInfo, Retention } from "@/lib/maintenance";
@@ -33,12 +31,6 @@ const outcomes = {
   cleanup: "Unused images deleted.",
   retention: "Retention updated.",
 };
-const tabs = [
-  { title: "Profile", icon: UserRound },
-  { title: "Security", icon: ShieldCheck },
-  { title: "Storage & backup", icon: Database },
-] as const;
-type Tab = (typeof tabs)[number]["title"];
 function size(n: number) {
   if (n < 1024) return n + " B";
   if (n < 1024 ** 2) return (n / 1024).toFixed(1) + " KB";
@@ -361,7 +353,7 @@ function ActionDialog({
   );
 }
 
-function Maintenance({ tab }: { tab: Tab }) {
+function Maintenance({ tab }: { tab: SettingsTab }) {
   const [info, set] = useState<MaintenanceInfo>();
   const [dialog, show] = useState<{ action: Action; days: Retention }>();
   const [error, notice] = useState(""),
@@ -401,7 +393,7 @@ function Maintenance({ tab }: { tab: Tab }) {
           <small>
             {tab === "Security"
               ? "Manage access to this workspace."
-              : "Manage local files and recovery."}
+              : "Manage images, exports and backups."}
           </small>
         )}
         <Button variant="ghost" disabled={!error && !info} onClick={() => reload()}>
@@ -436,13 +428,20 @@ function Maintenance({ tab }: { tab: Tab }) {
   );
 }
 
-export function SettingsPanels({ children }: { children: React.ReactNode }) {
-  const [tab, pick] = useState<Tab>("Profile");
+export function SettingsPanels({
+  children,
+  tab,
+  pick,
+}: {
+  children: React.ReactNode;
+  tab: SettingsTab;
+  pick: (tab: SettingsTab) => void;
+}) {
   const panel = useReveal<HTMLDivElement>(tab);
   return (
     <div className="stack settings" ref={panel}>
       <div className="row settings-tabs">
-        {tabs.map(({ title, icon: Icon }) => (
+        {settingsTabs.map(({ title, icon: Icon }) => (
           <button
             type="button"
             key={title}

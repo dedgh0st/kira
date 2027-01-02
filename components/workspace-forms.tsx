@@ -2,7 +2,19 @@ import { PlatformSelect } from "./submission";
 import type { Platform } from "@/lib/model";
 import { instantiate, starterInfo, type Catalog, type Preset } from "@/lib/report-templates";
 import { useState } from "react";
-import { Bug, ShieldCheck, Trash2, ArrowRight } from "lucide-react";
+import { Avatar } from "./account-menu";
+import {
+  Bug,
+  ShieldCheck,
+  Trash2,
+  ArrowRight,
+  Check,
+  Palette,
+  Cloud,
+  Server,
+  RotateCcw,
+  Save,
+} from "lucide-react";
 import { type Report, type Finding, statuses } from "@/lib/model";
 import {
   type Entry,
@@ -193,9 +205,11 @@ export function EntryForm({
   );
 }
 export function Settings({
+  cloud,
   initial,
   save,
 }: {
+  cloud: boolean;
   initial: Preferences;
   save: (data: Preferences) => Promise<void>;
 }) {
@@ -203,16 +217,38 @@ export function Settings({
     [error, notice] = useState(""),
     [busy, pending] = useState(false),
     [saved, done] = useState(false);
+  const dirty = (Object.keys(initial) as (keyof Preferences)[]).some(
+    (key) => initial[key] !== p[key],
+  );
+  const update = (changes: Partial<Preferences>) => {
+    set({ ...p, ...changes });
+    done(false);
+    notice("");
+  };
+  const palette = [
+    ["Jade", "#007765"],
+    ["Ocean", "#2064ad"],
+    ["Iris", "#7650b9"],
+    ["Berry", "#ab3a69"],
+    ["Amber", "#b65a13"],
+    ["Slate", "#364655"],
+  ];
   return (
     <form
-      className="panel stack max-w-2xl"
-      onChange={() => done(false)}
+      className="stack profile-settings"
       onSubmit={async (e) => {
         e.preventDefault();
         pending(true);
         notice("");
         try {
-          await save(p);
+          const cleaned = {
+            ...p,
+            name: p.name.trim(),
+            brand: p.brand.trim(),
+            classification: p.classification.trim(),
+          };
+          await save(cleaned);
+          set(cleaned);
           done(true);
         } catch (e) {
           notice(message(e));
@@ -221,30 +257,116 @@ export function Settings({
         }
       }}
     >
-      <div>
-        <h2>Profile & report defaults</h2>
-        <p>Changes apply to new reports. Existing reports keep their own branding.</p>
-      </div>
-      <Field name="Display name" value={p.name} update={(name) => set({ ...p, name })} />
-      <Field name="Company or studio" value={p.brand} update={(brand) => set({ ...p, brand })} />
-      <Field
-        name="Classification"
-        value={p.classification}
-        update={(classification) => set({ ...p, classification })}
-      />
-      <label className="row">
-        Accent color{" "}
-        <input
-          type="color"
-          value={p.accent}
-          onChange={(e) => set({ ...p, accent: e.target.value })}
-        />
-        {p.accent}
-      </label>
+      <fieldset className="profile-grid" disabled={busy}>
+        <section className="panel stack owner-card">
+          <h2>Owner profile</h2>
+          <div className="row owner-identity">
+            <Avatar name={p.name} />
+            <div className="min-w-0">
+              <strong className="block truncate">{p.name.trim() || "Owner"}</strong>
+              <small className="row">
+                {cloud ? <Cloud /> : <Server />}
+                {cloud ? "Private cloud" : "Self-hosted"} · Owner
+              </small>
+            </div>
+          </div>
+          <label>
+            Display name
+            <input
+              value={p.name}
+              required
+              maxLength={100}
+              onChange={(e) => update({ name: e.target.value })}
+            />
+          </label>
+          <div className="cover-sample">
+            <small className="eyebrow">Report preview</small>
+            <div className="sample-page" style={{ borderColor: p.accent }}>
+              <strong className="block truncate">{p.brand.trim() || "Your studio"}</strong>
+              <span style={{ backgroundColor: p.accent }} />
+              <b>Security assessment</b>
+              <div className="row spread">
+                <small className="truncate">{p.name}</small>
+                <small className="truncate">{p.classification}</small>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section className="panel stack">
+          <div>
+            <div className="row">
+              <span className="settings-icon">
+                <Palette />
+              </span>
+              <h2>Report defaults</h2>
+            </div>
+            <p>These settings apply to new reports. Existing reports keep their branding.</p>
+          </div>
+          <label>
+            Company or studio
+            <input
+              value={p.brand}
+              required
+              maxLength={60}
+              onChange={(e) => update({ brand: e.target.value })}
+            />
+          </label>
+          <label>
+            Classification
+            <input
+              value={p.classification}
+              maxLength={60}
+              placeholder="Optional"
+              onChange={(e) => update({ classification: e.target.value })}
+            />
+          </label>
+          <fieldset className="palette">
+            <legend>Accent color</legend>
+            <div className="row wrap">
+              {palette.map(([title, accent]) => (
+                <button
+                  type="button"
+                  key={accent}
+                  title={title}
+                  aria-label={title}
+                  aria-pressed={p.accent.toLowerCase() === accent}
+                  style={{ backgroundColor: accent }}
+                  onClick={() => update({ accent })}
+                >
+                  {p.accent.toLowerCase() === accent && <Check />}
+                </button>
+              ))}
+              <label className="row custom-color">
+                <input
+                  aria-label="Accent color"
+                  type="color"
+                  value={p.accent}
+                  onChange={(e) => update({ accent: e.target.value })}
+                />
+                {p.accent.toUpperCase()}
+              </label>
+            </div>
+          </fieldset>
+        </section>
+      </fieldset>
       {error && <p role="alert">{error}</p>}
-      <div className="row">
-        <Button disabled={busy}>Save settings</Button>
-        {saved && <small role="status">Saved</small>}
+      <div className="row wrap profile-actions">
+        <small role="status">
+          {busy ? "Saving…" : dirty ? "Unsaved changes" : saved ? "Saved" : ""}
+        </small>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!dirty || busy}
+          onClick={() => update(initial)}
+        >
+          <RotateCcw />
+          Reset
+        </Button>
+        <Button disabled={!dirty || busy || !p.name.trim() || !p.brand.trim()}>
+          <Save />
+          Save settings
+        </Button>
       </div>
     </form>
   );

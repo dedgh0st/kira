@@ -78,7 +78,12 @@ export async function cloudRequest(
         // Confirm ownership by email but never grant a session through a redirect.
         // Discard the verifier and require an explicit password sign-in afterwards.
         const challenge = createHash("sha256").update(randomBytes(48)).digest("base64url");
-        const res = await request("/auth/v1/signup", {
+        // Only trust the deployment's configured origin, never the incoming Host header.
+        const site = process.env.KIRA_SITE_URL;
+        if (site && !/^https:\/\/[a-z0-9.-]+\/?$/i.test(site))
+          return reply("Invalid confirmation URL configuration.", 503);
+        const redirect = site ? "?redirect_to=" + encodeURIComponent(new URL(site).origin) : "";
+        const res = await request("/auth/v1/signup" + redirect, {
           method: "POST",
           body: JSON.stringify({
             email,

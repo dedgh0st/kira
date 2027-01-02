@@ -62,7 +62,7 @@ Branch `rewrite/solo` memakai nomor fase untuk mengurutkan pekerjaan. [Backlog a
 | Fase | Fokus | Target |
 | --- | --- | --- |
 | 11 | Poles UI · selesai | Ikon, detail komponen, animasi dan pemeriksaan lintas browser. |
-| 12 | Dokumentasi Mintlify · tersedia di repo | Panduan pengguna dan operator, diagram arsitektur, instalasi hingga monitoring. |
+| 12 | [Dokumentasi Mintlify](https://docs.kira.andrewvirya.me/) · terbit | Panduan pengguna dan operator, diagram arsitektur, instalasi hingga monitoring. |
 
 ## Fase 11 · Poles UI
 
@@ -89,7 +89,7 @@ Jalankan `pnpm test:e2e` untuk memeriksa kontrol di editor, Evidence Studio, pus
 
 ## Fase 12 · Dokumentasi Mintlify
 
-[Konfigurasi Mintlify](site/docs.json) memisahkan panduan [pengguna](site/guides/first-report.mdx) dan [operator](site/operations/install.mdx). Lihat [cara pratinjau](../README.md#documentation) dan [cakupan uji](site/operations/validation.mdx). Semua contoh memakai data sintetis dengan satu proses Kira yang menulis ke satu database SQLite.
+[Konfigurasi Mintlify](site/docs.json) memisahkan panduan [pengguna](site/guides/first-report.mdx) dan [operator](site/operations/install.mdx). Lihat [cara pratinjau](../README.md#documentation) dan [cakupan uji](site/operations/validation.mdx). Contoh lokal memakai data sintetis dengan satu proses Kira yang menulis ke satu database SQLite. [Panduan Vercel](site/operations/vercel.mdx) menjelaskan mode Supabase.
 
 **Verifikasi lokal.** Mint CLI 4.3.206 meloloskan build, validasi dan pemeriksaan tautan. Chromium membuka 15 halaman. Tiga diagram Mermaid berhasil dirender. Latihan restore menghasilkan PDF identik dan menolak sesi lama. [Probe](examples/monitor.py) mendeteksi backup yang terlambat serta server yang dihentikan.
 
@@ -118,4 +118,14 @@ Keputusan tentang publikasi dokumentasi, penyediaan infrastruktur cloud, rilis a
 
 **Hasil.** HTTPS dan endpoint status merespons 200. Permintaan tanpa sesi untuk gambar, versi dan unduhan ditolak. Hak baca anonim Postgres ditolak. Pengujian Chromium lokal dengan layanan Supabase simulasi mencakup login, pembuatan laporan, finalisasi, unduh PDF, gambar, backup terenkripsi dan logout. Tes adapter mencakup konflik revisi, isolasi request dan integritas file.
 
-**Batas.** Pemilik perlu mengaktifkan akun, memeriksa pengiriman email dan menguji laporan sintetis di production. Belum ada MFA dalam aplikasi, migrasi otomatis dari SQLite, uji upload besar di production atau pemulihan langsung ke cloud. Tidak ada data pribadi dari instalasi lokal yang dipindahkan. Situs Mintlify belum diterbitkan.
+**Batas.** Pemilik sudah mengonfirmasi akses ke workspace. Alur laporan sintetis di production belum diuji. Belum ada MFA dalam aplikasi, migrasi otomatis dari SQLite, uji upload besar di production atau pemulihan langsung ke cloud. Tidak ada data pribadi dari instalasi lokal yang dipindahkan.
+
+## Pembaruan akun dan publikasi dokumentasi
+
+[Menu akun](site/guides/first-report.mdx#set-your-report-defaults) membuka profil, keamanan, penyimpanan, dokumentasi dan opsi keluar. Profil menampilkan pratinjau identitas laporan sebelum disimpan. Pengujian Chromium dan WebKit mencakup navigasi keyboard dan pengaturan profil.
+
+**Aplikasi.** Vercel Production memakai `KIRA_SITE_URL` sesuai Site URL yang diatur pemilik di Supabase Auth. Pengujian dengan Supabase simulasi memeriksa tujuan konfirmasi. Tidak ada pendaftaran ulang atau pengiriman email aktivasi di production. Tanpa sesi, halaman masuk dan status cloud dapat dibuka, sedangkan akses gambar ditolak.
+
+**Dokumentasi.** [Kira Solo](https://docs.kira.andrewvirya.me/) terbit di Mintlify dengan CNAME khusus, verifikasi DNS dan HTTPS. Halaman masuk dan menu akun menyediakan tautan melalui `/docs`. Seluruh 16 halaman merespons HTTP 200 dengan judul Kira. Chromium memeriksa pencarian topik, diagram arsitektur dan gambar panduan bukti.
+
+**Pembaruan berikutnya.** Gunakan `docs/site` sebagai sumber. Jalankan [validasi](../README.md#documentation), lalu sinkronkan halaman, aset dan navigasi dengan editor Mintlify. Salinan editor memuat komponen TopicFinder langsung di halaman awal. Tinjau perubahan dan pilih **Publish**. Push Git saja belum memperbarui situs. Periksa beranda dan halaman yang berubah setelah publikasi.

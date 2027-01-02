@@ -10,8 +10,34 @@ export async function workspaceFlow(page: Page, testInfo: TestInfo) {
   const snapshot = async () => (await (await page.request.get("/api")).json()) as State;
   const capture = (name: string) =>
     page.screenshot({ path: testInfo.outputPath(name + ".png"), fullPage: true });
-  await section("Settings");
+  const account = button("Account menu");
+  await account.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Documentation" })).toHaveAttribute(
+    "href",
+    "/docs",
+  );
+  await page.screenshot({ path: testInfo.outputPath("account.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(account).toBeFocused();
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button("Toggle navigation").click();
+  await account.click();
+  await page.getByRole("menuitem", { name: "Security" }).click();
+  await expect(button("Security")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Toggle navigation")).toHaveAttribute("aria-expanded", "false");
+  if (viewport) await page.setViewportSize(viewport);
+  await account.click();
+  await page.getByRole("menuitem", { name: "Profile & defaults" }).click();
+  await expect(button("Save settings")).toBeDisabled();
+  await button("Ocean").click();
+  await expect(page.locator(".sample-page")).toHaveCSS("border-left-color", "rgb(32, 100, 173)");
+  await button("Reset").click();
+  await expect(button("Save settings")).toBeDisabled();
   await label("Company or studio").fill("Eclipse Security");
+  await expect(page.locator(".sample-page strong")).toHaveText("Eclipse Security");
+  await captureLayouts(page, testInfo, "profile");
   await button("Save settings").click();
   await expect(page.getByRole("status")).toHaveText("Saved");
   await section("Clients");

@@ -60,6 +60,7 @@ Use a clean checkout of `rewrite/solo` with no local data. Select Next.js and No
 | Variable | Value |
 | --- | --- |
 | `KIRA_SUPABASE_URL` | Project URL without a trailing slash |
+| `KIRA_SITE_URL` | Canonical HTTPS origin, such as `https://kira.example.com`. Set the same value in Supabase Auth. |
 | `KIRA_PUBLISHABLE_KEY` | Supabase publishable key |
 | `KIRA_OWNER_HASH` | Lowercase email SHA-256 from provisioning |
 | `ENABLE_EXPERIMENTAL_COREPACK` | `1` |
@@ -78,7 +79,13 @@ Verify the linked project and team before deploying. Record the commit, deployme
 
 Add the exact hostname under the project's **Domains** settings. Inspect the recommended CNAME for that project. At the authoritative DNS provider, add the CNAME for the unused subdomain only. On Cloudflare use DNS only. Leave the apex, nameservers and mail records alone.
 
-Wait for Vercel to verify the hostname and issue TLS. Set **Authentication → URL Configuration → Site URL** in Supabase to your HTTPS origin. Check email delivery before registering. Supabase's built-in mailer can restrict recipients to organization team members. Configure your own SMTP provider if required.
+Wait for Vercel to verify the hostname and issue TLS. Set **Authentication → URL Configuration → Site URL** in Supabase to your HTTPS origin. Set the same origin in `KIRA_SITE_URL` and redeploy. Kira sends this value as the confirmation redirect. Without it, Supabase uses its Site URL. Avoid wildcard redirect rules and preview URLs.
+
+### Configure email delivery
+
+Check delivery before registering. The Site URL controls where confirmation finishes. The confirmation link can still start on the Supabase project domain. The sender address is a separate setting.
+
+Supabase’s built-in mailer can restrict recipients to organization team members. To send from your domain, verify a sender with a transactional email provider, install its exact SPF and DKIM records, then enter the sender and SMTP credentials in [Supabase Auth](https://supabase.com/docs/guides/auth/auth-smtp). Keep SMTP credentials out of Kira and Git. Leave existing inbound mail records intact.
 
 ## Activate and verify
 

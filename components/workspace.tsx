@@ -1,9 +1,9 @@
 "use client";
 import { useReveal } from "./ui/motion";
+import { AccountMenu, type SettingsTab } from "./account-menu";
 import { SettingsPanels } from "./maintenance";
 import { useState, useEffect } from "react";
 import {
-  LogOut,
   Plus,
   Search,
   ChevronRight,
@@ -61,6 +61,7 @@ export default function Workspace({
   refresh,
   illustration,
 }: Props) {
+  const [settingsTab, pickSettings] = useState<SettingsTab>("Profile");
   const [page, setPage] = useState<Page>("Dashboard"),
     [scope, setScope] = useState<string>(),
     [status, filter] = useState(""),
@@ -91,6 +92,7 @@ export default function Workspace({
   function navigate(next: Page, status = "") {
     reset();
     setPage(next);
+    pickSettings("Profile");
     filter(status);
   }
   function open(item: Entry) {
@@ -232,26 +234,19 @@ export default function Workspace({
           })}
         </nav>
         <div className="grow" />
-        <div className="profile row">
-          <span className="avatar">{prefs.name[0].toUpperCase()}</span>
-          <div className="min-w-0 grow">
-            <strong className="truncate block">{prefs.name}</strong>
-            <small>Owner</small>
-          </div>
-          <button
-            type="button"
-            aria-label="Sign out"
-            title="Sign out"
-            onClick={() =>
-              run(async () => {
-                await send("logout", {});
-                location.reload();
-              })
-            }
-          >
-            <LogOut />
-          </button>
-        </div>
+        <AccountMenu
+          name={prefs.name}
+          open={(tab) => {
+            navigate("Settings");
+            pickSettings(tab);
+          }}
+          logout={() =>
+            run(async () => {
+              await send("logout", {});
+              location.reload();
+            })
+          }
+        />
       </aside>
       <section className="home">
         <header className="row spread">
@@ -425,8 +420,8 @@ export default function Workspace({
             />
           )}
           {page === "Settings" && (
-            <SettingsPanels>
-              <Settings initial={prefs} save={(p) => submit("preferences", p)} />
+            <SettingsPanels tab={settingsTab} pick={pickSettings}>
+              <Settings cloud={!!cloud} initial={prefs} save={(p) => submit("preferences", p)} />
             </SettingsPanels>
           )}
           {page === "Report templates" && (

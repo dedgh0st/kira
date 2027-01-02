@@ -28,6 +28,12 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   await screenshot("setup");
   const password = randomUUID();
   await label("Display name").fill("Tester");
+  const docs = await page.request.get("/docs?report=private", { maxRedirects: 0 });
+  expect(docs.status()).toBe(307);
+  expect(docs.headers().location).toBe("https://docs.kira.andrewvirya.me/");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(label("Password")).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide password" }).click();
   await label("Password").fill(password);
   await button("Create workspace").click();
   await expect(button("Create example")).toBeVisible();
@@ -244,6 +250,7 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   expect(initial.equals(await get("pdf"))).toBeTruthy();
   await button("All reports").click();
   await workspaceFlow(page, testInfo);
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByTitle("Sign out").click();
   await expect(button("Sign in")).toBeVisible();
   expect(await (await page.request.get("/api")).json()).toEqual({ setup: false });

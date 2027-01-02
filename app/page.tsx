@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, ShieldCheck, BookOpen } from "lucide-react";
 import { Brand } from "@/components/ui/common";
 import Workspace from "@/components/workspace";
 import type { State } from "@/lib/model";
@@ -69,6 +69,8 @@ function Auth({
   refresh: () => Promise<void>;
 }) {
   const [register, toggle] = useState(false);
+  const [reveal, show] = useState(false);
+  const [sent, confirm] = useState(false);
   if (cloud) setup = register;
   const [error, setError] = useState(""),
     [busy, pending] = useState(false);
@@ -96,6 +98,8 @@ function Auth({
           onSubmit={async (e) => {
             e.preventDefault();
             pending(true);
+            show(false);
+            confirm(false);
             setError("");
             try {
               const data = new FormData(e.currentTarget);
@@ -108,9 +112,7 @@ function Auth({
               if (cloud && setup && (await res.json()).confirm) {
                 if (e.target instanceof HTMLFormElement) e.target.reset();
                 toggle(false);
-                setError(
-                  "Confirm your email, then return to this page and sign in even if the confirmation redirects to localhost.",
-                );
+                confirm(true);
                 return;
               }
               await refresh();
@@ -163,18 +165,33 @@ function Auth({
               />
             </label>
           )}
-          <label>
-            Password
-            <input
-              name="password"
-              type="password"
-              required
-              minLength={12}
-              maxLength={256}
-              placeholder={setup ? "At least 12 characters" : "Enter password"}
-              autoComplete={setup ? "new-password" : "current-password"}
-            />
-          </label>
+          <div>
+            <label htmlFor="owner-password">Password</label>
+            <div className="password-entry">
+              <input
+                id="owner-password"
+                name="password"
+                type={reveal ? "text" : "password"}
+                required
+                minLength={12}
+                maxLength={256}
+                placeholder={setup ? "At least 12 characters" : "Enter password"}
+                autoComplete={setup ? "new-password" : "current-password"}
+              />
+              <button
+                type="button"
+                aria-label={reveal ? "Hide password" : "Show password"}
+                onClick={() => show(!reveal)}
+              >
+                {reveal ? <EyeOff /> : <Eye />}
+              </button>
+            </div>
+          </div>
+          {sent && (
+            <small role="status" className="text-primary">
+              Check your inbox to confirm your email, then sign in here.
+            </small>
+          )}
           {error && <p role="alert">{error}</p>}
           <Button type="submit" disabled={busy} className="h-11">
             {setup ? "Create workspace" : "Sign in"} <ArrowRight />
@@ -182,8 +199,11 @@ function Auth({
           {cloud && (
             <button
               type="button"
+              className="activation"
               disabled={busy}
               onClick={() => {
+                show(false);
+                confirm(false);
                 setError("");
                 toggle(!register);
               }}
@@ -191,10 +211,16 @@ function Auth({
               {register ? "Return to sign in" : "Activate private workspace"}
             </button>
           )}
-          <small className="row">
-            <ShieldCheck />
-            {cloud ? "Private access · Supabase" : "Stored on your own server"}
-          </small>
+          <div className="auth-footer">
+            <small className="row">
+              <ShieldCheck />
+              {cloud ? "Private access · Supabase" : "Stored on your own server"}
+            </small>
+            <a className="row" href="/docs" target="_blank" rel="noopener noreferrer">
+              <BookOpen />
+              Documentation
+            </a>
+          </div>
         </form>
       </div>
     </main>

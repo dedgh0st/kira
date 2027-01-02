@@ -10,7 +10,7 @@ The host instructions and SQLite utilities below apply to the local deployment. 
 
 ## Documentation
 
-The [Mintlify site](docs/site/index.mdx) has separate paths for [report authors](docs/site/guides/first-report.mdx) and [operators](docs/site/operations/install.mdx). Review [tested environments](docs/site/operations/validation.mdx) before trying the private VM or Kubernetes examples.
+Open [Kira documentation](https://docs.kira.andrewvirya.me/) or choose **Documentation** on the sign-in page or in the account menu. The app’s `/docs` route opens the public guide. The [Mintlify source](docs/site/index.mdx) has separate paths for [report authors](docs/site/guides/first-report.mdx) and [operators](docs/site/operations/install.mdx). Review [tested environments](docs/site/operations/validation.mdx) before trying the private VM or Kubernetes examples.
 
 To preview the docs separately from the application, use Node 24 and pnpm 11.25.0. Run each command from the directory containing [docs.json](docs/site/docs.json). The first run downloads the CLI and preview assets.
 
