@@ -420,7 +420,7 @@ export default function Workspace({
             />
           )}
           {page === "Settings" && (
-            <SettingsPanels tab={settingsTab} pick={pickSettings}>
+            <SettingsPanels cloud={!!cloud} tab={settingsTab} pick={pickSettings}>
               <Settings cloud={!!cloud} initial={prefs} save={(p) => submit("preferences", p)} />
             </SettingsPanels>
           )}

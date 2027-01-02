@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, ShieldCheck, BookOpen } from "lucide-react";
 import { Brand } from "@/components/ui/common";
+import { AuthenticatorCode } from "@/components/authenticator";
 import Workspace from "@/components/workspace";
 import type { State } from "@/lib/model";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ function Auth({
   setup: boolean;
   refresh: () => Promise<void>;
 }) {
+  const [second, step] = useState(false);
   const [register, toggle] = useState(false);
   const [reveal, show] = useState(false);
   const [sent, confirm] = useState(false);
@@ -108,8 +110,14 @@ function Auth({
                 invite: data.get("invite"),
                 name: data.get("owner") || "",
                 password: data.get("password"),
+                code: data.get("code"),
               });
-              if (cloud && setup && (await res.json()).confirm) {
+              const result = cloud ? await res.json() : {};
+              if (result.mfa) {
+                step(true);
+                return;
+              }
+              if (cloud && setup && result.confirm) {
                 if (e.target instanceof HTMLFormElement) e.target.reset();
                 toggle(false);
                 confirm(true);
@@ -127,15 +135,19 @@ function Auth({
             <LockKeyhole />
           </div>
           <div>
-            <h1>{setup ? "Set up your workspace" : "Welcome back"}</h1>
+            <h1>
+              {second ? "Verify your sign-in" : setup ? "Set up your workspace" : "Welcome back"}
+            </h1>
             <p>
-              {setup
-                ? "Create the owner account for this installation."
-                : "Enter your owner password to unlock Kira."}
+              {second
+                ? "Enter the six-digit code from your authenticator app."
+                : setup
+                  ? "Create the owner account for this installation."
+                  : "Enter your owner password to unlock Kira."}
             </p>
           </div>
           {cloud && (
-            <label>
+            <label hidden={second} className={second ? "hidden" : undefined}>
               Owner email
               <input required type="email" name="email" autoComplete="email" />
             </label>
@@ -165,7 +177,7 @@ function Auth({
               />
             </label>
           )}
-          <div>
+          <div hidden={second}>
             <label htmlFor="owner-password">Password</label>
             <div className="password-entry">
               <input
@@ -187,6 +199,7 @@ function Auth({
               </button>
             </div>
           </div>
+          {second && <AuthenticatorCode />}
           {sent && (
             <small role="status" className="text-primary">
               Check your inbox to confirm your email, then sign in here.
@@ -194,7 +207,7 @@ function Auth({
           )}
           {error && <p role="alert">{error}</p>}
           <Button type="submit" disabled={busy} className="h-11">
-            {setup ? "Create workspace" : "Sign in"} <ArrowRight />
+            {second ? "Verify & sign in" : setup ? "Create workspace" : "Sign in"} <ArrowRight />
           </Button>
           {cloud && (
             <button
@@ -205,10 +218,11 @@ function Auth({
                 show(false);
                 confirm(false);
                 setError("");
-                toggle(!register);
+                if (second) step(false);
+                else toggle(!register);
               }}
             >
-              {register ? "Return to sign in" : "Activate private workspace"}
+              {register || second ? "Return to sign in" : "Activate private workspace"}
             </button>
           )}
           <div className="auth-footer">

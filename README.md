@@ -6,6 +6,8 @@ A single-owner reporting workspace for a single pentester or bounty researcher. 
 
 Follow the [Vercel and Supabase guide](docs/site/operations/vercel.mdx) before deploying. The production sign-in page requires the approved owner, a single-use activation code and email confirmation for registration. Apply the [dedicated project migration](supabase/migrations/20270101000000_solo.sql) only to a new Supabase project. It closes registration to other users. Never upload the local database or private credentials.
 
+For existing Supabase deployments apply the [session assurance migration](supabase/migrations/20270102000000_session_assurance.sql) before enabling [two-factor authentication](https://docs.kira.andrewvirya.me/operations/security#enable-an-authenticator). Verify access to the project dashboard first.
+
 The host instructions and SQLite utilities below apply to the local deployment. See the [deployment record](docs/PHASES.md#fase-13--deployment-pribadi) for cloud verification and open checks.
 
 ## Documentation

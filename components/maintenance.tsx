@@ -1,6 +1,7 @@
 "use client";
 
 import { settingsTabs, type SettingsTab } from "./account-menu";
+import { Authenticator } from "./authenticator";
 import { useReveal } from "./ui/motion";
 import { useEffect, useState } from "react";
 import {
@@ -173,11 +174,22 @@ node scripts/storage.mjs verify < copy.sqlite`}</pre>
   );
 }
 
-function Security({ info, open }: { info: MaintenanceInfo; open: (a: Action) => void }) {
+function Security({
+  info,
+  open,
+  cloud,
+  reload,
+}: {
+  cloud: boolean;
+  reload: (message: string) => void;
+  info: MaintenanceInfo;
+  open: (a: Action) => void;
+}) {
   const current = info.sessions.find((s) => s.current);
   const others = info.sessions.filter((s) => !s.current);
   return (
     <div className="stack max-w-3xl">
+      {cloud && <Authenticator reload={reload} />}
       <section className="panel stack">
         <div className="row">
           <span className="settings-icon">
@@ -195,10 +207,20 @@ function Security({ info, open }: { info: MaintenanceInfo; open: (a: Action) => 
       <section className="panel stack">
         <div className="row spread wrap">
           <h2>Active sessions · {info.sessions.length}</h2>
-          <Button variant="outline" disabled={!others.length} onClick={() => open("revoke")}>
+          <Button
+            variant="outline"
+            disabled={!cloud && !others.length}
+            onClick={() => open("revoke")}
+          >
             Sign out other sessions
           </Button>
         </div>
+        {cloud && (
+          <small>
+            Listed sessions belong to Kira. Signing out other sessions also revokes their Supabase
+            access.
+          </small>
+        )}
         {current && (
           <div className="row wrap">
             <Monitor />
@@ -353,7 +375,7 @@ function ActionDialog({
   );
 }
 
-function Maintenance({ tab }: { tab: SettingsTab }) {
+function Maintenance({ tab, cloud }: { tab: SettingsTab; cloud: boolean }) {
   const [info, set] = useState<MaintenanceInfo>();
   const [dialog, show] = useState<{ action: Action; days: Retention }>();
   const [error, notice] = useState(""),
@@ -409,7 +431,7 @@ function Maintenance({ tab }: { tab: SettingsTab }) {
       )}
       {info &&
         (tab === "Security" ? (
-          <Security info={info} open={open} />
+          <Security info={info} open={open} cloud={cloud} reload={reload} />
         ) : (
           <Storage info={info} open={open} />
         ))}
@@ -430,10 +452,12 @@ function Maintenance({ tab }: { tab: SettingsTab }) {
 
 export function SettingsPanels({
   children,
+  cloud,
   tab,
   pick,
 }: {
   children: React.ReactNode;
+  cloud: boolean;
   tab: SettingsTab;
   pick: (tab: SettingsTab) => void;
 }) {
@@ -454,7 +478,7 @@ export function SettingsPanels({
         ))}
       </div>
       <div hidden={tab !== "Profile"}>{children}</div>
-      {tab !== "Profile" && <Maintenance key={tab} tab={tab} />}
+      {tab !== "Profile" && <Maintenance cloud={cloud} key={tab} tab={tab} />}
     </div>
   );
 }

@@ -50,10 +50,14 @@ export async function readFile(remote: Remote, ref: string) {
   if (digest(data) !== ref.split(":")[2]) throw Error("File verification failed");
   return data;
 }
+export class WorkspaceAccessDenied extends Error {}
 export async function loadWorkspace(remote: Remote) {
-  const response = await checkedRemote(await remote(rest + "?select=revision,payload"));
+  const response = await remote(rest + "?select=revision,payload");
+  if (response.status === 401 || response.status === 403)
+    throw new WorkspaceAccessDenied("Session expired");
+  await checkedRemote(response);
   const [current] = (await response.json()) as { revision: number; payload: Payload }[];
-  if (!current) throw Error("Workspace inaccessible");
+  if (!current) throw new WorkspaceAccessDenied("Workspace inaccessible");
   const sql = openDatabase(":memory:");
   sql.function("kira_bytes", (v) =>
     typeof v === "string" ? Number(v.split(":")[1]) : v instanceof Uint8Array ? v.length : 0,

@@ -118,7 +118,7 @@ Keputusan tentang publikasi dokumentasi, penyediaan infrastruktur cloud, rilis a
 
 **Hasil.** HTTPS dan endpoint status merespons 200. Permintaan tanpa sesi untuk gambar, versi dan unduhan ditolak. Hak baca anonim Postgres ditolak. Pengujian Chromium lokal dengan layanan Supabase simulasi mencakup login, pembuatan laporan, finalisasi, unduh PDF, gambar, backup terenkripsi dan logout. Tes adapter mencakup konflik revisi, isolasi request dan integritas file.
 
-**Batas.** Pemilik sudah mengonfirmasi akses ke workspace. Alur laporan sintetis di production belum diuji. Belum ada MFA dalam aplikasi, migrasi otomatis dari SQLite, uji upload besar di production atau pemulihan langsung ke cloud. Tidak ada data pribadi dari instalasi lokal yang dipindahkan.
+**Batas.** Pemilik sudah mengonfirmasi akses ke workspace. Alur laporan sintetis di production belum diuji. Belum ada migrasi otomatis dari SQLite, uji upload besar di production atau pemulihan langsung ke cloud. Tidak ada data pribadi dari instalasi lokal yang dipindahkan.
 
 ## Pembaruan akun dan publikasi dokumentasi
 
@@ -129,3 +129,18 @@ Keputusan tentang publikasi dokumentasi, penyediaan infrastruktur cloud, rilis a
 **Dokumentasi.** [Kira Solo](https://docs.kira.andrewvirya.me/) terbit di Mintlify dengan CNAME khusus, verifikasi DNS dan HTTPS. Halaman masuk dan menu akun menyediakan tautan melalui `/docs`. Seluruh 16 halaman merespons HTTP 200 dengan judul Kira. Chromium memeriksa pencarian topik, diagram arsitektur dan gambar panduan bukti.
 
 **Pembaruan berikutnya.** Gunakan `docs/site` sebagai sumber. Jalankan [validasi](../README.md#documentation), lalu sinkronkan halaman, aset dan navigasi dengan editor Mintlify. Salinan editor memuat komponen TopicFinder langsung di halaman awal. Tinjau perubahan dan pilih **Publish**. Push Git saja belum memperbarui situs. Periksa beranda dan halaman yang berubah setelah publikasi.
+
+## Fase 14 · Keamanan akun dan sesi
+
+**Cakupan.** Review konfigurasi dan kode untuk deployment solo, termasuk login, cookie, MFA, pencabutan sesi dan aturan akses data. Pengujian memakai data sintetis. Review ini tidak mencakup pentest independen atau penilaian keamanan perangkat pemilik.
+
+| Area | Perubahan dan verifikasi |
+| --- | --- |
+| MFA Supabase | [Panduan authenticator dan pemulihan](site/operations/security.mdx#enable-an-authenticator) mencakup TOTP, pembatalan dan penggantian perangkat. Pemilik memasangkan perangkat sendiri. Mode SQLite lokal tetap memakai password. |
+| Sesi | Kira meminta pencabutan sesi lain ke Supabase. Sesi kedaluwarsa mengembalikan pengguna ke login saat aplikasi dimuat. Respons autentikasi memakai cookie HttpOnly dan kebijakan tanpa cache. |
+| Database dan Storage | [Migrasi](../supabase/migrations/20270102000000_session_assurance.sql) memperbarui fungsi pemeriksaan pemilik yang dipakai lima kebijakan. Akses memerlukan sesi Supabase aktif berumur kurang dari 12 jam. Jika ada faktor terverifikasi, sesi dan JWT harus mencapai AAL2. Fungsi menolak akses tanpa identitas. |
+| Browser | Kira melarang framing, membatasi izin kamera, mikrofon, geolokasi dan pembayaran, serta memisahkan konteks halaman lintas origin. Header dan penolakan akses MFA anonim diverifikasi pada deployment HTTPS. |
+
+**Pengujian.** Build, typecheck, lint, 35 tes unit dan alur lokal Chromium serta WebKit lulus. Dengan Supabase simulasi di Chromium, pengujian mencakup password salah, pairing, pembatalan, penolakan kode, verifikasi tanpa cookie perantara, pencabutan sesi lain, login kedua, penghapusan faktor, laporan contoh, finalisasi, PDF, gambar, backup dan logout. Audit pnpm atas dependensi production cabang ini tidak melaporkan kerentanan yang diketahui.
+
+**Risiko tersisa.** Pemilik masih perlu menguji pairing dan login kedua dengan perangkat asli. Pastikan akses ke dashboard Supabase tersedia untuk pemulihan. Supabase Security Advisor melaporkan pemeriksaan password bocor belum aktif. Gunakan password unik dari pengelola password. Tabel aktivasi privat sengaja mengaktifkan RLS tanpa kebijakan untuk klien. Akses backend dibatasi melalui fungsi khusus. File yang sudah diunduh dan URL unggah bertanda tangan yang belum kedaluwarsa tidak ikut dicabut.

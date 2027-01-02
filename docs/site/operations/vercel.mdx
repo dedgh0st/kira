@@ -29,7 +29,7 @@ Evidence and final files live in a private bucket. Kira checks file digests on r
 ## Provision a dedicated Supabase project
 
 1. Start with a new project. The [migration](https://github.com/dedgh0st/kira/blob/rewrite/solo/supabase/migrations/20270101000000_solo.sql) installs a registration trigger on `auth.users` that rejects other accounts. Never apply it to a shared Auth project.
-2. Run the migration once in the SQL editor. Confirm RLS is enabled on `public.kira_workspace` and `kira-private` is a private Storage bucket. Leave email confirmation enabled.
+2. Run the initial migration once, followed by the [session assurance migration](https://github.com/dedgh0st/kira/blob/rewrite/solo/supabase/migrations/20270102000000_session_assurance.sql). On an existing Kira project with the initial schema, apply only the second migration. It updates access checks without changing reports or user accounts. Confirm RLS is enabled on `public.kira_workspace` and `kira-private` is a private Storage bucket. Leave email confirmation enabled.
 3. Generate an activation code on a trusted machine outside the repository. Keep the file private. Replace the synthetic address below with the owner's email.
 
 ```bash
@@ -94,10 +94,14 @@ Supabase’s built-in mailer can restrict recipients to organization team member
 3. Create an example, apply a synthetic screenshot, finalize and download a PDF. Sign out. Check that the same download fails without authentication. Sign back in and compare the PDF.
 4. Create an encrypted backup in Settings. Test [recovery into an empty local directory](/operations/recovery). Keep backups separate from the project.
 
+## Secure the owner account
+
+Enable TOTP enrollment and verification in Supabase Auth. After confirming access to your project dashboard, [pair your authenticator](/operations/security#enable-an-authenticator) in Kira. Use a unique password. The application does not enable the provider’s leaked password protection automatically.
+
 ## Operate within the limits
 
 - A cookie-free GET to `/api` returns `{"cloud":true,"setup":false}`. This confirms the sign-in gate only. Verify storage with an authenticated synthetic report. The local disk probe cannot measure Supabase capacity.
 - Check database size, egress and Storage usage in the provider dashboard. The bucket caps each object at 50,000,000 bytes. Backups materialize the entire workspace in memory and need temporary space. Keep workspaces small. Inspect orphaned staging objects after interrupted uploads.
 - [Supabase Free](https://supabase.com/pricing) can pause inactive projects and excludes automatic backups. Do not rely on continuous availability. Check [Vercel function limits](https://vercel.com/docs/functions/limitations) before exporting large reports.
-- Cloud setup starts empty. There is no automated local-to-cloud import or in-app MFA enrollment. The local password reset utility cannot reset Supabase Auth.
+- Cloud setup starts empty. There is no automated local-to-cloud import. The local password reset utility cannot reset Supabase Auth.
 - To roll back, stop edits, verify a backup and use a compatible previous deployment in Vercel. This does not restore Postgres or Storage. Never run the local SQLite CLI against a Supabase project.

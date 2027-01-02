@@ -276,3 +276,27 @@
     display: none;
   }
 }
+
+.policy-state[data-mfa="false"] {
+  background: #eef2f1;
+  color: #536562;
+}
+input.totp-code {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.38em;
+  text-align: center;
+}
+.totp-key {
+  background: #f3f8f6;
+  border-radius: 9px;
+  padding: 12px;
+  color: var(--green);
+}
+.totp-key code {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  user-select: all;
+  margin-top: 8px;
+}

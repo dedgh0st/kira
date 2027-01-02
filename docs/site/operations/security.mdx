@@ -16,11 +16,30 @@ keywords: ["security","sessions","reset password","TLS","incident"]
 
 Kira stores a salted scrypt password hash and hashes session tokens in SQLite. The `kira` cookie is HttpOnly and SameSite Strict. Kira marks it Secure on HTTPS or when the proxy supplies `X-Forwarded-Proto: https`. Sessions expire after 12 hours. Keep passwords and backup passphrases in a password manager, away from Git, command arguments and application logs.
 
+## Enable an authenticator
+
+This option is available on [Supabase deployments](/operations/vercel). Apply the session assurance migration first. Keep access to the Supabase project dashboard on a separate device. Kira does not issue recovery codes.
+
+1. Save open reports on all devices. Open **Settings → Security → Set up authenticator**. Confirm your current password.
+2. Scan the QR code in a TOTP authenticator. On the same phone, expand **Enter a setup key instead** and enter the key in your authenticator. Anyone with a copy can generate codes. Keep the QR code and key out of screenshots and reports.
+3. Enter the six-digit code and select **Verify & enable**. Other password-only sessions end. Check for **On** and test a fresh sign-in in a separate browser before closing the original tab.
+4. To switch phones while you still have access, choose **Remove authenticator**, confirm your password and pair the new device immediately. Access requires only the password until you finish pairing again.
+
+If a code fails, check your device clock and wait for the next code. Repeated failures may trigger provider rate limits. Canceling setup leaves two-factor authentication off.
+
+## Recover a lost authenticator
+
+If you still have a trusted, verified session, use **Settings → Security → Remove authenticator**. Otherwise, use a trusted device to open **Authentication → Users** in the dedicated Supabase project. Select the existing owner and remove the lost MFA factor. If the dashboard does not offer factor management, the project administrator can use the [Supabase Admin API](https://supabase.com/docs/reference/javascript/auth-admin-mfa-deletefactor) on a trusted server. Keep administrative credentials out of Kira.
+
+Do not delete the user or repeat initial registration. Sign back in, change your password if the device was compromised, revoke other sessions and pair a new authenticator. A local backup does not restore Supabase MFA.
+
 ## Revoke access
 
-Save pending edits. In **Settings → Security**, inspect active sessions and sign out other sessions. Changing the password requires the old password and ends every session. Content already displayed or downloaded can remain accessible.
+Save pending edits. In **Settings → Security**, inspect active sessions and sign out other sessions. Changing the password requires the old password and ends every session. On Supabase, **Sign out other sessions** also requests revocation of other provider sessions. Database and private bucket policies check the live session, a 12-hour maximum age and second-factor assurance when enrolled. Content already displayed or downloaded can remain accessible. Previously signed upload URLs can remain valid until expiry.
 
 ## Recover a forgotten password
+
+The following procedure applies only to SQLite installations. For cloud access, manage the existing owner in Supabase Auth.
 
 Stop the service and take a protected backup. Run this in Bash from the app checkout with the correct `KIRA_DATA`. Choose a unique password of 12–256 characters.
 
