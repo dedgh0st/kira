@@ -1,3 +1,4 @@
+import { captureLayouts } from "./visual";
 import { expect, type Page, type TestInfo, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -30,6 +31,7 @@ export async function maintenanceFlow(
     page.getByText("Other session", { exact: false }).filter({ hasText: "Expires" }).first(),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("security.png") });
+  await captureLayouts(page, info, "settings");
   await button("Sign out other sessions").click();
   await confirm("Sign out other sessions");
   await expect(page.getByText("No other active sessions.")).toBeVisible();

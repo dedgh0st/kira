@@ -1,4 +1,5 @@
 "use client";
+import { useReveal } from "./ui/motion";
 import { SettingsPanels } from "./maintenance";
 import { useState, useEffect } from "react";
 import {
@@ -62,6 +63,7 @@ export default function Workspace({
     [scope, setScope] = useState<string>(),
     [status, filter] = useState(""),
     [tab, setTab] = useState("Reports");
+  const panel = useReveal<HTMLDivElement>([page, scope, tab].join("/"));
   const [active, setActive] = useState<{ id: string; finding?: string; key: string }>(),
     [dialog, show] = useState<Dialog>();
   const [busy, working] = useState(false),
@@ -236,6 +238,7 @@ export default function Workspace({
           </div>
           <button
             type="button"
+            aria-label="Sign out"
             title="Sign out"
             onClick={() =>
               run(async () => {
@@ -265,7 +268,7 @@ export default function Workspace({
             Self-hosted
           </span>
         </header>
-        <div className="desk">
+        <div className="desk" ref={panel}>
           {folder && (
             <div className="row wrap path">
               <button type="button" onClick={() => navigate(page)}>

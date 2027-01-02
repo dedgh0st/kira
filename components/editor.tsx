@@ -1,4 +1,5 @@
 "use client";
+import { useReveal, useMoveFeedback } from "./ui/motion";
 import { useState, useEffect, useRef } from "react";
 import {
   Palette,
@@ -348,10 +349,17 @@ export default function Editor({
     window.addEventListener("keydown", hotkey);
     return () => window.removeEventListener("keydown", hotkey);
   });
+  const panel = useReveal<HTMLElement>([design, id, preview].join("/"));
+  const saveFeedback = useReveal<HTMLDivElement>(status, true);
+  const rememberMove = useMoveFeedback();
+  function reorder(delta: number) {
+    rememberMove('.finding-list button[aria-pressed="true"]');
+    patch({ findings: move(d.findings, index, delta) });
+  }
   const final = finals.includes(version) && status === "Saved";
   return (
     <main
-      className="shell"
+      className="shell report-editor"
       onPasteCapture={(e) => {
         if (preview || !f || edit || document.querySelector("dialog[open]") || busy) return;
         const files = e.clipboardData.files;
@@ -404,7 +412,7 @@ export default function Editor({
         )}
         <div className="row spread">
           <small className="eyebrow">Findings · {d.findings.length}</small>
-          <button type="button" title="Add finding" onClick={add}>
+          <button type="button" aria-label="Add finding" title="Add finding" onClick={add}>
             <Plus />
           </button>
         </div>
@@ -417,7 +425,9 @@ export default function Editor({
               onClick={() => focus(item.id)}
             >
               <i className={score(item.vector)?.level || item.severity} />
-              <span className="truncate">{item.title || "Finding " + (i + 1)}</span>
+              <span title={item.title} className="truncate">
+                {item.title || "Finding " + (i + 1)}
+              </span>
             </button>
           ))}
         </div>
@@ -443,22 +453,26 @@ export default function Editor({
       </aside>
       {submitting && <Submission d={d} patch={patch} close={() => submitPreview(false)} />}
       {library && <Library close={() => browse(false)} insert={insert} />}
-      <section className="home">
+      <section className="home" ref={panel}>
         <header className="row spread">
-          <strong className="truncate">{d.title || "Untitled report"}</strong>
-          <div className="row shrink-0">
-            {status === "Saved" ? (
-              <span className="row tiny">
-                <Check />
-                {final ? "Final v" + version : status}
-              </span>
-            ) : status === "Saving…" ? (
-              <small>{status}</small>
-            ) : (
-              <Button variant="outline" onClick={() => run(async () => {})}>
-                Retry save
-              </Button>
-            )}
+          <strong className="truncate" title={d.title}>
+            {d.title || "Untitled report"}
+          </strong>
+          <div className="row editor-actions">
+            <div className="save-feedback" aria-live="polite" aria-atomic="true" ref={saveFeedback}>
+              {status === "Saved" ? (
+                <span className="row tiny">
+                  <Check />
+                  {final ? "Final v" + version : status}
+                </span>
+              ) : status === "Saving…" ? (
+                <small>{status}</small>
+              ) : (
+                <Button variant="outline" onClick={() => run(async () => {})}>
+                  Retry save
+                </Button>
+              )}
+            </div>
             <Button variant="outline" title="Toggle preview" onClick={() => view(!preview)}>
               <Eye />
               {preview ? "Edit" : "Preview"}
@@ -645,22 +659,25 @@ export default function Editor({
                   </div>
                   <div className="row">
                     <Button
+                      size="icon"
                       title="Move up"
                       variant="outline"
                       disabled={!index}
-                      onClick={() => patch({ findings: move(d.findings, index, -1) })}
+                      onClick={() => reorder(-1)}
                     >
                       <ArrowUp />
                     </Button>
                     <Button
+                      size="icon"
                       title="Move down"
                       variant="outline"
                       disabled={index === d.findings.length - 1}
-                      onClick={() => patch({ findings: move(d.findings, index, 1) })}
+                      onClick={() => reorder(1)}
                     >
                       <ArrowDown />
                     </Button>
                     <Button
+                      size="icon"
                       title="Delete finding"
                       variant="outline"
                       onClick={() => {

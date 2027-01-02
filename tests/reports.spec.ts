@@ -1,3 +1,5 @@
+import { captureLayouts, checkKeyboard } from "./visual";
+import { checkIcons } from "./icon-check";
 import { libraryFlow } from "./library-flow";
 import { reviewFlow } from "./review-flow";
 import { maintenanceFlow } from "./maintenance-flow";
@@ -46,6 +48,7 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   ).toBe(401);
   await button("Create example").click();
   await button("Inactive sessions remain open").click();
+  await checkKeyboard(page);
   await classificationFlow(page, testInfo);
   await label("Description").click();
   await page.keyboard.press("Control+a");
@@ -53,7 +56,9 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
     .getByRole("group", { name: "Description formatting" })
     .getByRole("button", { name: "Bold" })
     .click();
+  await checkIcons(page);
   await screenshot("finding");
+  await captureLayouts(page, testInfo, "editor");
   await button("Report design").click();
   await button("Midnight").click();
   await screenshot("covers");
@@ -77,6 +82,7 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   await expect(page.getByAltText("Current logo")).toBeVisible();
   await button("Add section").click();
   await label("Section 9 title").fill("Appendix");
+  await checkIcons(page);
   await screenshot("design");
   await button("Overview").click();
   await label("Appendix").click();
@@ -250,6 +256,7 @@ test("owner, local evidence editing, exports, versions and access boundaries", a
   await button("Create report").click();
   await expect(label("Expected behavior")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 830 });
+  await checkIcons(page);
   await screenshot("mobile");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

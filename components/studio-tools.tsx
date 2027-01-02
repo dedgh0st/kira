@@ -41,16 +41,16 @@ export const tools = {
 } as const;
 export const names = Object.keys(tools) as Tool[];
 
-const palette = [
-  "#ef4444",
-  "#ff8a21",
-  "#ffcf00",
-  "#00997c",
-  "#1971ea",
-  "#8854da",
-  "#000000",
-  "#ffffff",
-];
+const palette = {
+  Red: "#ef4444",
+  Orange: "#ff8a21",
+  Yellow: "#ffcf00",
+  Teal: "#00997c",
+  Blue: "#1971ea",
+  Purple: "#8854da",
+  Black: "#000000",
+  White: "#ffffff",
+};
 const sizes: Partial<Record<Tool, [string, number, number]>> = {
   Number: ["Radius", 8, 128],
   Text: ["Font size", 8, 128],
@@ -126,13 +126,19 @@ export function Inspector({
             Color<output>{style.color.toUpperCase()}</output>
           </span>
           <div>
-            {palette.map((c) => (
+            {Object.entries(palette).map(([name, c]) => (
               <button
                 key={c}
                 type="button"
                 aria-pressed={style.color === c}
+                aria-label={name + " " + c}
                 title={c}
-                style={{ background: c, color: c === "#ffffff" ? "black" : "white" }}
+                style={{
+                  background: c,
+                  color: ["White", "Yellow", "Orange", "Red", "Teal"].includes(name)
+                    ? "black"
+                    : "white",
+                }}
                 onClick={() => change({ color: c })}
               >
                 {style.color === c && <Check />}

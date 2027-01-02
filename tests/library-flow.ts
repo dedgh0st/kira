@@ -1,3 +1,4 @@
+import { checkIcons } from "./icon-check";
 import { expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
@@ -56,8 +57,10 @@ export async function libraryFlow(page: Page, visitor: APIRequestContext, info: 
   await button("Close").click();
   await library();
   await expect(button("Insert")).toHaveCount(3);
+  await checkIcons(page);
   await page.screenshot({ path: info.outputPath("library.png") });
   await page.setViewportSize({ width: 390, height: 830 });
+  await checkIcons(page);
   await page.screenshot({ path: info.outputPath("library-mobile.png") });
   expect(
     await modal.evaluate(

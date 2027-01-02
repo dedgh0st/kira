@@ -190,6 +190,7 @@ export function SectionGrip({
   return (
     <button
       type="button"
+      aria-label={"Drag " + title}
       title={"Drag " + title}
       className="section-grip"
       onPointerDown={start}

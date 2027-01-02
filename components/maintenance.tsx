@@ -1,5 +1,6 @@
 "use client";
 
+import { useReveal } from "./ui/motion";
 import { useEffect, useState } from "react";
 import {
   ArrowDownToLine,
@@ -409,7 +410,11 @@ function Maintenance({ tab }: { tab: Tab }) {
         </Button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {!info && !error && <p>Loading settings…</p>}
+      {!info && !error && (
+        <p className="loading-note" role="status">
+          Loading settings…
+        </p>
+      )}
       {info &&
         (tab === "Security" ? (
           <Security info={info} open={open} />
@@ -433,8 +438,9 @@ function Maintenance({ tab }: { tab: Tab }) {
 
 export function SettingsPanels({ children }: { children: React.ReactNode }) {
   const [tab, pick] = useState<Tab>("Profile");
+  const panel = useReveal<HTMLDivElement>(tab);
   return (
-    <div className="stack settings">
+    <div className="stack settings" ref={panel}>
       <div className="row settings-tabs">
         {tabs.map(({ title, icon: Icon }) => (
           <button

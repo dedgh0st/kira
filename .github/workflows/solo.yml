@@ -11,6 +11,7 @@ permissions:
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
+  KIRA_VISUAL: "1"
 
 jobs:
   verify:

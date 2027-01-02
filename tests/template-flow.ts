@@ -1,3 +1,5 @@
+import { captureLayouts } from "./visual";
+import { checkIcons } from "./icon-check";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { writeFile, readFile } from "node:fs/promises";
@@ -36,6 +38,7 @@ export async function templateFlow(page: Page, info: TestInfo) {
   await field("Cover title").evaluate((el) => el.scrollIntoView({ block: "center" }));
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: info.outputPath("visual-builder.png") });
+  await captureLayouts(page, info, "builder");
   await field("Executive summary starter text").fill("High severity findings · {{findings.high}}");
   await field("Scope starter text").fill("Public customer portal");
   await field("Methodology starter text").fill("Review the agreed test scope.");
@@ -43,6 +46,7 @@ export async function templateFlow(page: Page, info: TestInfo) {
   await expect(field("Section 1 title")).toHaveValue("Scope");
   await field("New page before Methodology").check();
   await modal.getByTitle("Hide Limitations").click();
+  await checkIcons(page);
   await page.screenshot({ path: info.outputPath("sections-builder.png") });
   await action("Preview").click();
   await expect(modal).toContainText("Review the agreed test scope.");
@@ -59,11 +63,13 @@ export async function templateFlow(page: Page, info: TestInfo) {
   await page.reload();
   await open();
   await expect(web.getByTitle("Current default")).toBeVisible();
+  await checkIcons(page);
   await shot("templates");
   await page.setViewportSize({ width: 390, height: 830 });
   await expect(
     page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).resolves.toBe(true);
+  await checkIcons(page);
   await shot("templates-mobile");
   await web.getByTitle("Edit").click();
   await expect(modal.evaluate((e) => e.scrollWidth <= e.clientWidth)).resolves.toBe(true);

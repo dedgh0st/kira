@@ -1,3 +1,4 @@
+import { useMoveFeedback } from "./ui/motion";
 import { useState } from "react";
 import { VariableField, PageControls, SectionGrip } from "./page-controls";
 import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
@@ -28,7 +29,9 @@ export default function Design({
   function change(key: string, fields: Partial<Section>) {
     patch({ layout: layout.map((s) => (s.key === key ? { ...s, ...fields } : s)) });
   }
+  const rememberMove = useMoveFeedback();
   function shift(i: number, delta: number) {
+    rememberMove(`[data-section-index="${i}"]`);
     const next = layout.slice();
     next.splice(i + delta, 0, ...next.splice(i, 1));
     patch({ layout: next });
@@ -323,6 +326,7 @@ export default function Design({
               <button
                 type="button"
                 disabled={!i}
+                aria-label={"Move up " + s.title}
                 title={"Move up " + s.title}
                 onClick={() => shift(i, -1)}
               >
@@ -331,6 +335,7 @@ export default function Design({
               <button
                 type="button"
                 disabled={i === layout.length - 1}
+                aria-label={"Move down " + s.title}
                 title={"Move down " + s.title}
                 onClick={() => shift(i, 1)}
               >
@@ -340,6 +345,7 @@ export default function Design({
                 type="button"
                 disabled={requiredSection(s.key, d.mode === "Bounty")}
                 data-review={"visibility-" + s.key}
+                aria-label={(s.hidden ? "Show " : "Hide ") + s.title}
                 title={(s.hidden ? "Show " : "Hide ") + s.title}
                 onClick={() => change(s.key, { hidden: !s.hidden })}
               >
@@ -348,6 +354,7 @@ export default function Design({
               {!Object.hasOwn(sectionNames, s.key) && (
                 <button
                   type="button"
+                  aria-label={"Remove " + s.title}
                   title={"Remove " + s.title}
                   onClick={() => {
                     if (confirm("Delete this section and its text?"))

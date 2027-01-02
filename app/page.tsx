@@ -162,8 +162,15 @@ export default function Home() {
   }, []);
   if (!state)
     return (
-      <main className="empty">
-        {error || "Opening Kira…"}
+      <main className="opening">
+        <Brand />
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : (
+          <p className="loading-note" role="status">
+            Opening Kira…
+          </p>
+        )}
         {error && <Button onClick={() => location.reload()}>Retry</Button>}
       </main>
     );

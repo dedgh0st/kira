@@ -51,6 +51,7 @@
 }
 .crumb svg:last-of-type {
   width: 14px;
+  height: 14px;
 }
 .workspace .path {
   margin-bottom: 14px;

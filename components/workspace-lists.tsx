@@ -117,6 +117,7 @@ export function Reports({ items, entries, choose, archive, busy }: ListProps) {
                   <Button
                     variant="ghost"
                     disabled={busy}
+                    size="icon"
                     title={r.archived ? "Restore" : "Archive report"}
                     onClick={() => archive(r)}
                   >

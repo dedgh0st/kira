@@ -191,6 +191,7 @@ export function Identity({ d, f, change }: { d: Report } & Props) {
             />
             <Button
               variant="ghost"
+              size="icon"
               title={"Remove asset " + (i + 2)}
               onClick={() => change({ extraAssets: f.extraAssets.filter((_, j) => j !== i) })}
             >
@@ -251,6 +252,7 @@ function Weakness({ f, change }: Props) {
         <div className="row spread selected-cwe">
           <span>{cweName(f.cwe)}</span>
           <Button
+            size="icon"
             title="Clear CWE"
             variant="ghost"
             onClick={() => {

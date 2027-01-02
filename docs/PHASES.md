@@ -57,16 +57,28 @@ Branch `rewrite/solo` memakai nomor fase untuk mengurutkan pekerjaan. [Backlog a
 
 **Status verifikasi.** [Panduan rilis](RELEASE.md) mencatat hasil dan batas pengujian. Instalasi pnpm bersih dan runtime standalone lulus. Build Docker Compose masih perlu diverifikasi di lingkungan dengan akses registry dan ruang disk memadai. Microsoft Word belum diuji. Tidak ada rilis publik.
 
-## Rencana sesudah fase 10
+## Status sesudah fase 10
 
 | Fase | Fokus | Target |
 | --- | --- | --- |
-| 11 | Poles UI | Rapikan detail visual, interaksi dan animasi Framer Motion di seluruh aplikasi. |
-| 12 | Dokumentasi Mintlify | Panduan pengguna dan operator, diagram arsitektur, instalasi hingga monitoring. |
+| 11 | Poles UI · selesai | Ikon, detail komponen, animasi dan pemeriksaan lintas browser. |
+| 12 | Dokumentasi Mintlify · direncanakan | Panduan pengguna dan operator, diagram arsitektur, instalasi hingga monitoring. |
 
 ## Fase 11 · Poles UI
 
-Pertahankan alur kerja dan identitas visual Kira. Mulai dari tangkapan layar sebelum perubahan agar tiap perbaikan bisa dibandingkan.
+**11A · Implementasi.** Ikon tombol dan kolom pencarian berukuran 16 piksel. Ikon navigasi dan alat Evidence Studio berukuran 18 piksel. Tombol format dan pengurutan berukuran 30 piksel, tombol ikon standar 32 piksel dan tombol ikon sidebar 36 piksel. Palet warna menyertakan nama dan kode warna.
+
+Jalankan `pnpm test:e2e` untuk memeriksa kontrol di editor, Evidence Studio, pustaka temuan dan templat. [Pemeriksaan ikon](../tests/icon-check.ts) mengukur area klik dan posisi ikon pada tombol tanpa teks yang terlihat, memeriksa label aksesibilitas serta memastikan ikon pencarian tidak menutupi teks.
+
+**11B · Detail komponen.** Sebelumnya lebar status simpan mengikuti teks. Sekarang editor menyediakan ruang khusus dan menampilkan judul di baris terpisah pada ponsel. Fokus keyboard menampilkan petunjuk pada tombol ikon yang memiliki judul. Pesan panjang bisa membungkus di panel dan dialog.
+
+**11C · Gerakan.** Framer Motion mengubah opasitas saat dialog, panel, tab dan status simpan berubah. Sorotan singkat menandai item yang dipindah tanpa mengubah koordinat kanvas. Preferensi gerakan terbatas menonaktifkan efek tersebut dan transisi CSS.
+
+**11D · Verifikasi lokal.** Bandingkan tangkapan Chromium dari `5190d34` dengan hasil baru di Chromium dan WebKit. Gunakan `KIRA_VISUAL=1 pnpm test:e2e` dan `KIRA_VISUAL=1 KIRA_BROWSER=webkit pnpm test:e2e` setelah build. Simpan folder `test-results/` sebelum menjalankan browser berikutnya.
+
+- Setiap sesi menghasilkan 24 gambar sintetis untuk dashboard, editor, Evidence Studio, penyusun templat, review dan Settings. Ukuran viewport dalam piksel CSS adalah 1280 × 900, 820 × 1024, 390 × 844 dan 640 × 450. Ukuran terakhir menyimulasikan tata letak pada zoom 200% dari desktop, tanpa mengubah zoom browser secara manual.
+- Sebelum dan sesudah perubahan, lebar dokumen atau dialog aktif tetap dalam toleransi satu piksel di semua ukuran. Perbandingan visual menunjukkan ruang status simpan dan jarak tombol toolbar yang lebih konsisten. Tes memeriksa geometri dan perilaku, bukan kesamaan piksel antargambar.
+- Alur keyboard membuka review dengan Enter, memeriksa fokus dan gerakan terbatas, lalu menguji Tab dan pengembalian fokus setelah Escape. Alur Studio juga memeriksa hasil sensor pada gambar ekspor.
 
 | Bagian | Pekerjaan | Kriteria selesai |
 | --- | --- | --- |

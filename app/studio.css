@@ -145,6 +145,8 @@ body:has(.studio[open], .figure-viewer[open]) {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
+  min-width: 24px;
+  min-height: 24px;
   border-radius: 50%;
   border: 1px solid #13332e20;
   cursor: pointer;
@@ -308,7 +310,7 @@ body:has(.studio[open], .figure-viewer[open]) {
     display: none;
   }
   .colors > div {
-    grid-template-columns: repeat(9, minmax(0, 30px));
+    grid-template-columns: repeat(auto-fit, minmax(24px, 30px));
     gap: 8px;
     margin: 0;
   }

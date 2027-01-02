@@ -1,3 +1,5 @@
+import { captureLayouts } from "./visual";
+import { checkIcons } from "./icon-check";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import sharp from "sharp";
 import { readFile } from "node:fs/promises";
@@ -114,9 +116,12 @@ export async function studioFlow(page: Page, info: TestInfo) {
   await page.keyboard.press("r");
   await expect(button("Rectangle")).toHaveAttribute("aria-pressed", "true");
   await page.mouse.move(1, 1);
+  await checkIcons(page);
   await page.screenshot({ path: info.outputPath("studio.png") });
+  await captureLayouts(page, info, "studio");
   await page.setViewportSize({ width: 390, height: 830 });
   await expect.poll(async () => (await canvas.boundingBox())?.width).toBeLessThan(390);
+  await checkIcons(page);
   await page.screenshot({ path: info.outputPath("studio-mobile.png") });
   expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   await button("Redact").click();

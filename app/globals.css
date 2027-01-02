@@ -68,9 +68,29 @@ small,
   color: var(--dim);
 }
 svg.lucide {
-  width: 17px;
-  height: 17px;
+  display: block;
+  width: 16px;
+  height: 16px;
   stroke-width: 1.8;
+  flex-shrink: 0;
+}
+.rail button > svg.lucide,
+.studio-tools button > svg.lucide {
+  width: 18px;
+  height: 18px;
+}
+.row.tiny {
+  gap: 6px;
+}
+button[aria-label]:has(> svg.lucide:only-child) {
+  min-width: 24px;
+  min-height: 24px;
+}
+.rail button[aria-label]:has(> svg:only-child) {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
   flex-shrink: 0;
 }
 a {
@@ -373,11 +393,14 @@ sup {
 }
 .search svg {
   position: absolute;
-  top: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
   left: 13px;
   color: #758782;
 }
 .search input:not([type]) {
+  margin-top: 0;
   padding: 9px 14px 9px 39px;
 }
 .empty,
@@ -643,10 +666,13 @@ pre {
   padding: 7px;
   border-radius: 5px;
 }
-.format-bar svg,
-.layout-row svg {
-  width: 16px;
-  height: 16px;
+.format-bar button,
+.layout-row button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  padding: 0;
 }
 .format-bar span {
   height: 16px;

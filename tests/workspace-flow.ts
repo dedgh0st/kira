@@ -1,3 +1,4 @@
+import { captureLayouts } from "./visual";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import type { State } from "@/lib/model";
 
@@ -68,6 +69,7 @@ export async function workspaceFlow(page: Page, testInfo: TestInfo) {
   await expect(label("Filter stage")).toHaveValue("Active");
   await section("Dashboard");
   await capture("dashboard");
+  await captureLayouts(page, testInfo, "dashboard");
   await page.setViewportSize({ width: 390, height: 844 });
   await capture("dashboard-mobile");
   expect(

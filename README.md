@@ -201,6 +201,8 @@ pnpm audit --prod
 
 Set `KIRA_CHROMIUM` to use an existing Chromium executable. Playwright creates a fresh temporary database and runs on loopback port 3276.
 
+Set `KIRA_VISUAL=1` for either browser suite to check horizontal overflow and save screenshots under `test-results/`. The six views use synthetic data at desktop, tablet, mobile and 640 × 450 CSS pixels (simulated 200% zoom reflow from 1280 × 900). CI enables these checks.
+
 GitHub Actions runs the checks and a separate Compose smoke test on pushes and pull requests targeting `rewrite/solo`. The browser suites run sequentially with separate temporary databases. Chromium also verifies the system clipboard. WebKit checks the copy status or manual fallback and matches Markdown against the exported ZIP.
 
 See [implementation phases](docs/PHASES.md), [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). This branch has no new project license or public deployment.

@@ -1,4 +1,5 @@
-import { useId, useEffect, useRef, type ReactNode } from "react";
+import { useReveal } from "./motion";
+import { useId, useLayoutEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "./button";
 export function Brand() {
@@ -22,10 +23,12 @@ export function Modal({
   close: () => void;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  const ref = useReveal<HTMLDialogElement>(title);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [ref]);
   return (
     <dialog
       className={className}
@@ -38,7 +41,7 @@ export function Modal({
     >
       <div className="row spread mb-5">
         <h2>{title}</h2>
-        <Button variant="ghost" title="Close" onClick={close}>
+        <Button variant="ghost" size="icon" title="Close" onClick={close}>
           <X />
         </Button>
       </div>

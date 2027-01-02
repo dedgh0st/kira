@@ -1,4 +1,5 @@
 "use client";
+import { useMoveFeedback } from "./ui/motion";
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowUp,
@@ -169,7 +170,9 @@ export function Figures({
   const [source, drag] = useState<number>();
   const [target, over] = useState<number>();
   const figure = (i: number) => "Figure " + number + "." + (i + 1);
+  const rememberMove = useMoveFeedback();
   function move(from: number, to: number) {
+    rememberMove(`.figure-card[data-index="${from}"]`);
     const next = pictures.slice();
     next.splice(to, 0, ...next.splice(from, 1));
     update(next);

@@ -205,13 +205,20 @@ export default function RichField({ reviewKey, name, value, update }: RichProps)
                 }
               }}
             />
-            <Button type="button" title="Apply link" disabled={!safeLink(link)} onClick={accept}>
+            <Button
+              type="button"
+              size="icon"
+              title="Apply link"
+              disabled={!safeLink(link)}
+              onClick={accept}
+            >
               <Check />
             </Button>
             {editor.isActive("link") && (
               <Button
                 type="button"
                 variant="ghost"
+                size="icon"
                 title="Unlink"
                 onClick={() => {
                   editor.chain().focus().extendMarkRange("link").unsetLink().run();
@@ -221,7 +228,13 @@ export default function RichField({ reviewKey, name, value, update }: RichProps)
                 <Unlink />
               </Button>
             )}
-            <Button type="button" variant="ghost" title="Dismiss" onClick={() => show(undefined)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              title="Dismiss"
+              onClick={() => show(undefined)}
+            >
               <X />
             </Button>
           </div>

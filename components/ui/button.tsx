@@ -55,6 +55,7 @@ function Button({
 
   return (
     <Comp
+      aria-label={size?.startsWith("icon") ? props.title : undefined}
       data-slot="button"
       data-variant={variant}
       data-size={size}

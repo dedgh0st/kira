@@ -1,3 +1,4 @@
+import { captureLayouts } from "./visual";
 import { expect, type Page, type TestInfo, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import type { RecordData } from "@/lib/model";
@@ -31,6 +32,7 @@ export async function reviewFlow(
   await review();
   await expect(button("Finalize version")).toBeDisabled();
   await page.screenshot({ path: info.outputPath("review-checks.png") });
+  await captureLayouts(page, info, "review");
   await modal.getByRole("button", { name: /Footer.*Unresolved placeholder/ }).click();
   await expect(textbox("Footer")).toBeFocused();
   await textbox("Footer").fill("Private copy");
