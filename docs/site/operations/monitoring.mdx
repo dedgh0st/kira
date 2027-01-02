@@ -4,7 +4,9 @@ description: "Probe workspace availability, disk headroom and backup freshness w
 keywords: ["monitoring","alerts","dashboard","latency","health"]
 ---
 
-Kira has no dedicated metrics endpoint. A cookie-free GET to `/api` returns setup state and exercises SQLite. It can initialize or migrate the database. Start monitoring after claiming the workspace. Never give the probe an owner cookie.
+For continuous monitoring, [connect Grafana](/operations/grafana) through the optional Prometheus endpoint. Use the local script below for a standalone check without a metrics server.
+
+A cookie-free GET to `/api` returns setup state and exercises SQLite. It can initialize or migrate the database. Start monitoring after claiming the workspace. Never give the probe an owner cookie.
 
 ## Run the local probe
 

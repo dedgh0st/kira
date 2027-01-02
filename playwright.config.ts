@@ -20,6 +20,8 @@ export default defineConfig({
     command: "pnpm start -p 3276",
     url: baseURL + "/api",
     env: {
+      KIRA_METRICS_TOKEN: "",
+      KIRA_GRAFANA_URL: "",
       KIRA_DATA: mkdtempSync(path.join(os.tmpdir(), "kira-test-")),
       NEXT_TELEMETRY_DISABLED: "1",
     },

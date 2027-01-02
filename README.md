@@ -10,6 +10,12 @@ For existing Supabase deployments apply the [session assurance migration](supaba
 
 The host instructions and SQLite utilities below apply to the local deployment. See the [deployment record](docs/PHASES.md#fase-13--deployment-pribadi) for cloud verification and open checks.
 
+## Optional Grafana monitoring
+
+Use [Settings → Monitoring](docs/site/operations/grafana.mdx) to check the probe and download the [dashboard](public/monitoring/kira.json), [Prometheus config](public/monitoring/prometheus.yml) and [rules](public/monitoring/kira.rules.yml). The endpoint `/api/metrics` is off by default. Set a separate random `KIRA_METRICS_TOKEN` on the server and provide it to Prometheus as a bearer credentials file. Use TLS beyond loopback. An optional `KIRA_GRAFANA_URL` adds a dashboard link.
+
+Local mode checks SQLite owner presence, disk headroom and an optional `KIRA_BACKUP_MARKER` file. Cloud mode checks Supabase Auth availability only. Scrapes do not use owner cookies, read report contents or forward business data to Grafana.
+
 ## Documentation
 
 Open [Kira documentation](https://docs.kira.andrewvirya.me/) or choose **Documentation** on the sign-in page or in the account menu. The app’s `/docs` route opens the public guide. The [Mintlify source](docs/site/index.mdx) has separate paths for [report authors](docs/site/guides/first-report.mdx) and [operators](docs/site/operations/install.mdx). Review [tested environments](docs/site/operations/validation.mdx) before trying the private VM or Kubernetes examples.
@@ -23,7 +29,7 @@ pnpm dlx mint@4.3.206 broken-links
 pnpm dlx mint@4.3.206 dev --no-open --port 3312
 ```
 
-Open [the local documentation](http://localhost:3312). Use **Find a topic** on the home page without signing in, or switch between **Write reports** and **Self-host**. Mintlify’s global search requires CLI login in local preview. Add new pages to the navigation and [topic finder](docs/site/snippets/topic-finder.jsx) and keep all screenshots synthetic. Only `docs/site` is the Mintlify root. The planning files in `docs/` and the [local monitoring probe](docs/examples/monitor.py) live outside it.
+Open [the local documentation](http://localhost:3312). Use **Find a topic** or browse the single sidebar from **Installation** through **Report writing**, **Monitoring** and **Reference**. Mintlify’s global search requires CLI login in local preview. Add new pages to the navigation and [topic finder](docs/site/snippets/topic-finder.jsx) and keep all screenshots synthetic. Only `docs/site` is the Mintlify root. The planning files in `docs/` and the [local monitoring probe](docs/examples/monitor.py) live outside it.
 
 ## Run locally
 
@@ -224,8 +230,8 @@ pnpm audit --prod
 
 Set `KIRA_CHROMIUM` to use an existing Chromium executable. Playwright creates a fresh temporary database and runs on loopback port 3276.
 
-Set `KIRA_VISUAL=1` for either browser suite to check horizontal overflow and save screenshots under `test-results/`. The six views use synthetic data at desktop, tablet, mobile and 640 × 450 CSS pixels (simulated 200% zoom reflow from 1280 × 900). CI enables these checks.
+Set `KIRA_VISUAL=1` for either browser suite to check horizontal overflow and save screenshots under `test-results/`. The views use synthetic data at desktop, tablet, mobile and 640 × 450 CSS pixels (simulated 200% zoom reflow from 1280 × 900). CI enables these checks.
 
-GitHub Actions runs the checks and a separate Compose smoke test on pushes and pull requests targeting `rewrite/solo`. The browser suites run sequentially with separate temporary databases. Chromium also verifies the system clipboard. WebKit checks the copy status or manual fallback and matches Markdown against the exported ZIP.
+GitHub Actions runs the checks and a separate Compose smoke test on pushes and pull requests targeting `rewrite/solo` or `main`. The browser suites run sequentially with separate temporary databases. Chromium also verifies the system clipboard. WebKit checks the copy status or manual fallback and matches Markdown against the exported ZIP.
 
 See [implementation phases](docs/PHASES.md), [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). This branch has no new project license. The personal cloud installation is restricted to one owner.

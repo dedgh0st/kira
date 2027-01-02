@@ -144,3 +144,13 @@ Keputusan tentang publikasi dokumentasi, penyediaan infrastruktur cloud, rilis a
 **Pengujian.** Build, typecheck, lint, 35 tes unit dan alur lokal Chromium serta WebKit lulus. Dengan Supabase simulasi di Chromium, pengujian mencakup password salah, pairing, pembatalan, penolakan kode, verifikasi tanpa cookie perantara, pencabutan sesi lain, login kedua, penghapusan faktor, laporan contoh, finalisasi, PDF, gambar, backup dan logout. Audit pnpm atas dependensi production cabang ini tidak melaporkan kerentanan yang diketahui.
 
 **Risiko tersisa.** Pemilik masih perlu menguji pairing dan login kedua dengan perangkat asli. Pastikan akses ke dashboard Supabase tersedia untuk pemulihan. Supabase Security Advisor melaporkan pemeriksaan password bocor belum aktif. Gunakan password unik dari pengelola password. Tabel aktivasi privat sengaja mengaktifkan RLS tanpa kebijakan untuk klien. Akses backend dibatasi melalui fungsi khusus. File yang sudah diunduh dan URL unggah bertanda tangan yang belum kedaluwarsa tidak ikut dicabut.
+
+## Integrasi Grafana dan navigasi dokumentasi
+
+**Monitoring.** [Panduan Grafana](site/operations/grafana.mdx) mencakup aktivasi endpoint opt-in, konfigurasi Prometheus, aturan alert dan dashboard. Panel Settings → Monitoring menampilkan hasil probe sesuai mode dan menyediakan file konfigurasi. Token disimpan oleh operator di lingkungan server dan file kredensial Prometheus. Pengguna dapat memakai [probe JSON](examples/monitor.py) secara terpisah.
+
+**Cakupan verifikasi.** Grafana OSS 11.6.3 mengimpor dashboard dengan Prometheus 2.53.3 di loopback. Tujuh panel menerima data sintetis dari Kira lokal. Tes mencakup perubahan dari workspace kosong ke siap, status bearer, marker backup, dan health check Auth simulasi. Belum ada pengujian penerimaan notifikasi eksternal atau kapasitas Supabase.
+
+**Dokumentasi.** Satu sidebar berisi Installation, Deployment, Self-hosted, Report writing, Architecture & data, Security & recovery, Monitoring dan Reference. URL panduan lama dipertahankan.
+
+**Rilis.** GitHub Actions memeriksa push dan pull request yang menargetkan `rewrite/solo` atau `main`. Periksa hasil job verify dan container untuk commit yang akan dirilis sebelum memajukan `main`.

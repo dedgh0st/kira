@@ -1,6 +1,7 @@
 "use client";
 
 import { settingsTabs, type SettingsTab } from "./account-menu";
+import { MonitoringPanel } from "./monitoring";
 import { Authenticator } from "./authenticator";
 import { useReveal } from "./ui/motion";
 import { useEffect, useState } from "react";
@@ -478,7 +479,11 @@ export function SettingsPanels({
         ))}
       </div>
       <div hidden={tab !== "Profile"}>{children}</div>
-      {tab !== "Profile" && <Maintenance cloud={cloud} key={tab} tab={tab} />}
+      {tab === "Monitoring" ? (
+        <MonitoringPanel cloud={cloud} />
+      ) : (
+        tab !== "Profile" && <Maintenance cloud={cloud} key={tab} tab={tab} />
+      )}
     </div>
   );
 }

@@ -2,9 +2,9 @@ name: Kira solo
 
 on:
   push:
-    branches: [rewrite/solo]
+    branches: [rewrite/solo, main]
   pull_request:
-    branches: [rewrite/solo]
+    branches: [rewrite/solo, main]
 
 permissions:
   contents: read

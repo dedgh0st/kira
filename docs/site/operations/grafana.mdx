@@ -1,0 +1,65 @@
+---
+title: "Connect Grafana"
+description: "Collect Kira health metrics with Prometheus and import the dashboard in Grafana."
+keywords: ["monitoring", "Grafana", "Prometheus", "scrape", "alerts"]
+---
+
+Use this guide with a build that includes **Settings → Monitoring** on the [rewrite/solo branch](https://github.com/dedgh0st/kira/tree/rewrite/solo). You need a Prometheus server that can reach Kira and a Grafana instance with that Prometheus data source. No Grafana account or paid integration is required to run both locally.
+
+Kira exposes a private endpoint only when you set a token. Prometheus reads it every 30 seconds. Grafana queries Prometheus. Kira never needs your Grafana credentials.
+
+## Enable metrics
+
+1. Generate a separate random token in a protected directory outside the checkout. On Linux or macOS, run the following once in a private shell. Keep this file out of Git and shell tracing.
+
+   ```bash
+   umask 077
+   openssl rand -hex 32 > "$HOME/.kira-metrics-token"
+   export KIRA_METRICS_TOKEN="$(cat "$HOME/.kira-metrics-token")"
+   ```
+
+2. Restart Kira in that environment. For Compose, run `docker compose up -d` with the variable exported. For Vercel, add `KIRA_METRICS_TOKEN` as a sensitive production variable and redeploy. Keep it out of screenshots, query strings, dashboards and public Next.js variables.
+3. Open **Settings → Monitoring** and select **Refresh**. Copy the endpoint address. The displayed probe runs on demand. It does not confirm that Prometheus has collected a sample.
+
+A missing token disables the endpoint (404). Tokens must contain 32–128 letters, digits, underscores or hyphens. A configured endpoint returns 401 for missing or incorrect bearer credentials, even with an owner session.
+
+## Connect Prometheus
+
+Download the [scrape configuration](https://github.com/dedgh0st/kira/blob/rewrite/solo/public/monitoring/prometheus.yml) and [alert rules](https://github.com/dedgh0st/kira/blob/rewrite/solo/public/monitoring/kira.rules.yml) from Kira's Monitoring panel or GitHub.
+
+- **Native installation** — The example assumes both services share the same loopback interface. The target is `127.0.0.1:3000`.
+- **Containers** — Loopback in a Prometheus container refers to that container. Use a private network and a trusted TLS endpoint for traffic between hosts. Mount the rules and credentials read-only inside Prometheus.
+- **Vercel** — Set `scheme: https` and use your production hostname alone as the target. Monitor request quotas and adjust the interval for your plan.
+
+Give only the Prometheus service account read access to a copy of the token file at `/etc/prometheus/secrets/kira-token`. Merge the example entries into your configuration, keeping the job name `kira`. Place `kira.rules.yml` alongside the config file. Validate before reloading Prometheus.
+
+```bash
+promtool check config /etc/prometheus/prometheus.yml
+promtool check rules /etc/prometheus/kira.rules.yml
+```
+
+In Prometheus, open **Status → Targets**. Check that the target is up, then query `kira_probe_success{job="kira"}`. A result of zero means the endpoint is reachable but its dependency check failed.
+
+## Import the dashboard
+
+1. Download the [dashboard JSON](https://github.com/dedgh0st/kira/blob/rewrite/solo/public/monitoring/kira.json) from **Settings → Monitoring**.
+2. In Grafana choose **Dashboards → New → Import**. Upload the JSON, select your Prometheus data source and choose **Import**. Select the Kira instance in the dashboard.
+3. Optionally set `KIRA_GRAFANA_URL` to the dashboard URL without query parameters, credentials or fragments. Use HTTPS or HTTP on localhost. Restart Kira to show the shortcut.
+
+## Interpret the signals
+
+| Metric | Meaning |
+| --- | --- |
+| `up` | Prometheus reached the endpoint and parsed the response. |
+| `kira_probe_success` | Local SQLite has an owner, or the configured Supabase Auth health check passed. |
+| `kira_probe_duration_seconds` | Time spent checking SQLite or Auth. |
+| `kira_disk_free_ratio` | Available fraction of the local data volume. |
+| `kira_verified_backup_age_seconds` | Seconds since the optional local backup marker. A missing or future marker returns -1 when configured. |
+
+Cloud mode omits local disk and backup metrics. The Auth probe cannot confirm access to Postgres, Storage or authenticated exports. For local backups, point `KIRA_BACKUP_MARKER` to a timestamp file visible inside Kira. Update it only after [verifying a backup](/operations/recovery) and confirming off-host transfer. Without this variable the backup metric and alert are inactive.
+
+The supplied rules check scrape availability, dependency failures, slow checks, disk headroom and backup freshness. Configure a receiver in Alertmanager to deliver notifications. Test on a disposable target by stopping Kira for more than two minutes, then restart it and verify recovery. Keep Prometheus and Grafana private. Target labels can reveal hostnames.
+
+## Rotate or disable access
+
+Replace the token in Kira and the Prometheus credentials file, restart Kira and reload Prometheus. Check the target again. To disable collection, remove the scrape job and related rules, unset `KIRA_METRICS_TOKEN` and restart Kira. Historical samples follow your Prometheus retention settings.

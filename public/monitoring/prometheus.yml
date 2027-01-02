@@ -1,0 +1,14 @@
+# Merge these entries into your existing config. Use HTTPS for a remote host.
+rule_files:
+  - kira.rules.yml
+scrape_configs:
+  - job_name: kira
+    scrape_interval: 30s
+    scrape_timeout: 8s
+    scheme: http
+    metrics_path: /api/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/kira-token
+    static_configs:
+      - targets: ["127.0.0.1:3000"]

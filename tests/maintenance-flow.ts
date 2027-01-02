@@ -23,7 +23,15 @@ export async function maintenanceFlow(
   const label = (name: string) => page.getByLabel(name, { exact: true });
   await page.keyboard.press("Escape");
   await page.getByRole("navigation").getByRole("button", { name: "Settings" }).click();
-  for (const action of ["maintenance", "retention", "cleanup", "revoke", "password", "backup"])
+  for (const action of [
+    "monitoring",
+    "maintenance",
+    "retention",
+    "cleanup",
+    "revoke",
+    "password",
+    "backup",
+  ])
     expect((await post(visitor, action)).status()).toBe(401);
   expect((await post(visitor, "login", { name: "", password })).ok()).toBeTruthy();
   await button("Security").click();

@@ -1,0 +1,34 @@
+groups:
+  - name: kira
+    interval: 30s
+    rules:
+      - alert: KiraScrapeUnavailable
+        expr: up{job="kira"} == 0 or absent(up{job="kira"})
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Check the Kira target, token and Prometheus network access."
+      - alert: KiraDependencyUnavailable
+        expr: kira_probe_success{job="kira"} == 0 or (up{job="kira"} == 1 unless on(job, instance) kira_probe_success{job="kira"})
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Inspect workspace setup and storage locally or Supabase Auth in cloud."
+      - alert: KiraProbeSlow
+        expr: kira_probe_duration_seconds{job="kira"} > 2
+        for: 90s
+        labels: { severity: warning }
+        annotations:
+          summary: "The Kira dependency check exceeds two seconds."
+      - alert: KiraStorageLow
+        expr: kira_disk_free_ratio{job="kira"} < 0.15 or (kira_probe_success{job="kira",mode="local"} unless on(job, instance) kira_disk_free_ratio{job="kira"})
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Check the Kira volume mount and available space."
+      - alert: KiraBackupOverdue
+        expr: kira_verified_backup_age_seconds{job="kira"} > 93600 or kira_verified_backup_age_seconds{job="kira"} < 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Check backup verification, marker permissions and clock."

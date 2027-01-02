@@ -1,5 +1,6 @@
 import { DropdownMenu } from "radix-ui";
 import {
+  Activity,
   ArrowUpRight,
   BookOpen,
   ChevronsUpDown,
@@ -13,6 +14,7 @@ export const settingsTabs = [
   { title: "Profile", icon: UserRound },
   { title: "Security", icon: ShieldCheck },
   { title: "Storage & backup", icon: Database },
+  { title: "Monitoring", icon: Activity },
 ] as const;
 export type SettingsTab = (typeof settingsTabs)[number]["title"];
 

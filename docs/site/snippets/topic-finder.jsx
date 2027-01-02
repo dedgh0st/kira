@@ -15,6 +15,7 @@ export const TopicFinder = () => {
     ["/operations/cloud", "Run on a private VM", "cloud deployment HTTPS VPN Caddy firewall proxy"],
     ["/operations/kubernetes", "Evaluate on Kubernetes", "k8s PVC pod manifest deployment secret"],
     ["/operations/monitoring", "Monitor without collecting client data", "monitoring health alerts dashboard disk latency"],
+    ["/operations/grafana", "Connect Grafana", "Prometheus metrics token dashboard scrape alerts"],
     ["/operations/validation", "Tested environments and limits", "versions support verification"],
   ];
   const words = query.trim().toLowerCase().split(/\s+/);

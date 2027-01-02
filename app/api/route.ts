@@ -1,3 +1,4 @@
+import { monitoringConfig, sample } from "@/lib/monitoring";
 import { cloudEnabled, cloudRequest } from "@/lib/cloud";
 import { materialize, readFile, type Remote } from "@/lib/cloud-store";
 import { libraryLimit } from "@/lib/finding-library";
@@ -168,6 +169,10 @@ async function post(r: NextRequest, remote?: Remote) {
     }
     if (!authorized(r))
       return fail("Session expired. Sign in again in another tab, then retry.", 401);
+    if (action === "monitoring") {
+      const config = monitoringConfig();
+      return json({ ...config, probe: config.enabled ? await sample() : undefined });
+    }
     if (action === "maintenance") return json(maintenanceInfo(getToken(r)));
     if (action === "revoke") {
       db().prepare("DELETE FROM sessions WHERE hash<>?").run(getToken(r));

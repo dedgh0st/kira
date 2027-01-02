@@ -300,3 +300,59 @@ input.totp-code {
   user-select: all;
   margin-top: 8px;
 }
+
+@media (max-width: 680px) {
+  .settings .settings-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .settings .settings-tabs button {
+    justify-content: center;
+    padding-inline: 3px;
+  }
+}
+.monitoring .metric-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+}
+.monitoring .metric-grid div,
+.monitoring .endpoint {
+  background: #f3f7f5;
+  padding: 14px;
+  border-radius: 10px;
+}
+.monitoring dt {
+  font-size: 12px;
+  color: #516763;
+}
+.monitoring dd {
+  font-size: 18px;
+  font-weight: 620;
+  margin-top: 5px;
+}
+.monitoring .endpoint code {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 13px;
+}
+.monitoring a {
+  font-size: 13px;
+  font-weight: 540;
+}
+.monitoring a[data-slot="button"] {
+  text-decoration: none;
+}
+.monitoring .monitor-step {
+  align-items: flex-start;
+  gap: 14px;
+}
+.monitoring .monitor-step p {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.monitoring .monitor-step + .monitor-step {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}

@@ -3,6 +3,10 @@ services:
     build: .
     ports:
       - "127.0.0.1:3000:3000"
+    environment:
+      - KIRA_METRICS_TOKEN
+      - KIRA_GRAFANA_URL
+      - KIRA_BACKUP_MARKER
     volumes:
       - reports:/data
     restart: unless-stopped

@@ -16,56 +16,62 @@
     ]
   },
   "navigation": {
-    "tabs": [
+    "groups": [
       {
-        "tab": "Write reports",
-        "groups": [
-          {
-            "group": "Start here",
-            "pages": [
-              "index",
-              "guides/first-report"
-            ]
-          },
-          {
-            "group": "Prepare a deliverable",
-            "pages": [
-              "guides/findings",
-              "guides/evidence",
-              "guides/export"
-            ]
-          }
+        "group": "Installation",
+        "pages": [
+          "index",
+          "operations/install"
         ]
       },
       {
-        "tab": "Self-host",
-        "groups": [
-          {
-            "group": "Run Kira",
-            "pages": [
-              "operations/install",
-              "operations/compose",
-              "operations/architecture",
-              "operations/security"
-            ]
-          },
-          {
-            "group": "Protect data",
-            "pages": [
-              "operations/database",
-              "operations/recovery"
-            ]
-          },
-          {
-            "group": "Infrastructure",
-            "pages": [
-              "operations/vercel",
-              "operations/cloud",
-              "operations/kubernetes",
-              "operations/monitoring",
-              "operations/validation"
-            ]
-          }
+        "group": "Deployment",
+        "pages": [
+          "operations/vercel",
+          "operations/cloud"
+        ]
+      },
+      {
+        "group": "Self-hosted",
+        "pages": [
+          "operations/compose",
+          "operations/kubernetes"
+        ]
+      },
+      {
+        "group": "Report writing",
+        "pages": [
+          "guides/first-report",
+          "guides/findings",
+          "guides/evidence",
+          "guides/export"
+        ]
+      },
+      {
+        "group": "Architecture & data",
+        "pages": [
+          "operations/architecture",
+          "operations/database"
+        ]
+      },
+      {
+        "group": "Security & recovery",
+        "pages": [
+          "operations/security",
+          "operations/recovery"
+        ]
+      },
+      {
+        "group": "Monitoring",
+        "pages": [
+          "operations/monitoring",
+          "operations/grafana"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "operations/validation"
         ]
       }
     ]

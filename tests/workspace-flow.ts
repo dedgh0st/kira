@@ -30,6 +30,16 @@ export async function workspaceFlow(page: Page, testInfo: TestInfo) {
   if (viewport) await page.setViewportSize(viewport);
   await account.click();
   await page.getByRole("menuitem", { name: "Profile & defaults" }).click();
+  await button("Monitoring").click();
+  await expect(page.getByRole("heading", { name: "Grafana monitoring" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download dashboard" })).toHaveAttribute(
+    "href",
+    "/monitoring/kira.json",
+  );
+  await expect(page.getByText("Off", { exact: true })).toBeVisible();
+  expect((await page.request.get("/api/metrics")).status()).toBe(404);
+  await captureLayouts(page, testInfo, "monitoring");
+  await button("Profile").click();
   await expect(button("Save settings")).toBeDisabled();
   await button("Ocean").click();
   await expect(page.locator(".sample-page")).toHaveCSS("border-left-color", "rgb(32, 100, 173)");
