@@ -9,11 +9,33 @@ async function checked(r: Response) {
     );
   return r;
 }
+let cloud = false;
 export const loadState = () =>
   fetch("/api", { cache: "no-store" })
     .then(checked)
-    .then((r) => r.json() as Promise<State>);
-export function send(action: string, data: unknown) {
+    .then((r) => r.json() as Promise<State>)
+    .then((state) => {
+      cloud = !!state.cloud;
+      return state;
+    });
+export async function send(action: string, data: unknown): Promise<Response> {
+  if (
+    cloud &&
+    action.startsWith("image&id=") &&
+    data instanceof Blob &&
+    data.size > 4 * 1024 * 1024
+  ) {
+    const { url, path } = await (await send("upload", {})).json();
+    const uploaded = await fetch(url, {
+      method: "PUT",
+      body: data,
+      headers: { "Content-Type": "image/png" },
+      credentials: "omit",
+      redirect: "error",
+    });
+    if (!uploaded.ok) throw Error("Private image upload failed. Retry Apply.");
+    return send(action.replace("image&", "apply&"), { path });
+  }
   return fetch("/api?action=" + action, {
     method: "POST",
     headers: { "x-kira": "1" },

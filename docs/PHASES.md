@@ -109,3 +109,13 @@ Jalankan `pnpm test:e2e` untuk memeriksa kontrol di editor, Evidence Studio, pus
 **Kriteria selesai.** Jalankan pratinjau Mintlify, validasi tautan dan diagram, lalu ikuti panduan dari instalasi bersih sampai restore. Uji contoh deployment dan simulasi satu gangguan untuk membuktikan peringatan bekerja. Cantumkan versi yang diuji, prasyarat dan batas dukungan tiap lingkungan. Tandai contoh yang belum terverifikasi.
 
 Keputusan tentang publikasi dokumentasi, penyediaan infrastruktur cloud, rilis aplikasi, lisensi proyek dan integrasi situs pribadi diambil terpisah.
+
+## Fase 13 · Deployment pribadi
+
+**Tujuan.** Satu workspace pribadi di Vercel Hobby dengan Supabase Free di Singapura. Mode lokal tetap memakai SQLite. [Panduan deployment](site/operations/vercel.mdx) memuat konfigurasi, aktivasi, DNS, pemulihan dan batas dukungan. Nama akun, kode aktivasi dan identitas project tidak disimpan di repo.
+
+**Implementasi.** Deployment production melalui CLI dari salinan source terpisah, Node 24 dan pnpm 11.25.0. Subdomain khusus menggunakan CNAME Cloudflare dengan DNS only dan TLS Vercel. Tidak ada sinkronisasi otomatis dari Git. Supabase Auth membatasi registrasi ke satu email dan kode aktivasi. Postgres menyimpan satu dokumen JSONB berversi. SQLite di memori menjalankan pemeriksaan per request. Gambar dan file final disimpan di bucket privat.
+
+**Hasil.** HTTPS dan endpoint status merespons 200. Permintaan tanpa sesi untuk gambar, versi dan unduhan ditolak. Hak baca anonim Postgres ditolak. Pengujian Chromium lokal dengan layanan Supabase simulasi mencakup login, pembuatan laporan, finalisasi, unduh PDF, gambar, backup terenkripsi dan logout. Tes adapter mencakup konflik revisi, isolasi request dan integritas file.
+
+**Batas.** Pemilik perlu mengaktifkan akun, memeriksa pengiriman email dan menguji laporan sintetis di production. Belum ada MFA dalam aplikasi, migrasi otomatis dari SQLite, uji upload besar di production atau pemulihan langsung ke cloud. Tidak ada data pribadi dari instalasi lokal yang dipindahkan. Situs Mintlify belum diterbitkan.

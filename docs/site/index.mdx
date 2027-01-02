@@ -6,7 +6,7 @@ keywords: ["Kira","solo","pentest","bug bounty"]
 
 import { TopicFinder } from "/snippets/topic-finder.jsx";
 
-Kira keeps drafts, edited evidence and issued files together on one host. Use this guide with the **rewrite/solo** branch. It starts a separate workspace and has no Supabase import from the older app.
+Kira keeps drafts, edited evidence and issued files in a single-owner workspace. Choose a local installation or [Vercel with Supabase](/operations/vercel). Use this guide with the **rewrite/solo** branch. It starts a separate workspace and has no Supabase import from the older app.
 
 <TopicFinder />
 
@@ -26,7 +26,7 @@ Kira keeps drafts, edited evidence and issued files together on one host. Use th
 </Columns>
 
 <Warning>
-  This rewrite is for personal evaluation. Keep first setup private. Anyone who reaches an empty workspace can claim the owner account. Start with synthetic content and [review the risks](/operations/security) before storing client data.
+  This rewrite is for personal evaluation. Keep first setup private. Anyone who reaches an empty local installation can claim it. Cloud activation requires a private code. Start with synthetic content and [review the risks](/operations/security) before storing client data.
 </Warning>
 
 ![Kira dashboard with three synthetic reports and links to engagements and findings](/images/dashboard.png)

@@ -3,8 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { backup, DatabaseSync } from "node:sqlite";
 import path from "node:path";
 
-export function stage() {
-  const dir = path.resolve(/* turbopackIgnore: true */ process.env.KIRA_DATA || "data");
+export function stage(directory?: string) {
+  const dir = path.resolve(
+    /* turbopackIgnore: true */ directory || process.env.KIRA_DATA || "data",
+  );
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const staging = mkdtempSync(path.join(dir, ".snapshot-"));
   return {

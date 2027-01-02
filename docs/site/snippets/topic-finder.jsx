@@ -11,6 +11,7 @@ export const TopicFinder = () => {
     ["/operations/security", "Protect the workspace", "security password reset sessions TLS incident"],
     ["/operations/database", "SQLite schema and retention", "database cleanup ERD migration"],
     ["/operations/recovery", "Back up and restore", "backup recovery verify age GPG encryption"],
+    ["/operations/vercel", "Deploy on Vercel with Supabase", "cloud signup activation storage domain DNS"],
     ["/operations/cloud", "Run on a private VM", "cloud deployment HTTPS VPN Caddy firewall proxy"],
     ["/operations/kubernetes", "Evaluate on Kubernetes", "k8s PVC pod manifest deployment secret"],
     ["/operations/monitoring", "Monitor without collecting client data", "monitoring health alerts dashboard disk latency"],

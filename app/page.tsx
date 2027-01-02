@@ -59,7 +59,17 @@ function Illustration() {
     </svg>
   );
 }
-function Auth({ setup, refresh }: { setup: boolean; refresh: () => Promise<void> }) {
+function Auth({
+  setup,
+  refresh,
+  cloud,
+}: {
+  cloud?: boolean;
+  setup: boolean;
+  refresh: () => Promise<void>;
+}) {
+  const [register, toggle] = useState(false);
+  if (cloud) setup = register;
   const [error, setError] = useState(""),
     [busy, pending] = useState(false);
   return (
@@ -74,7 +84,8 @@ function Auth({ setup, refresh }: { setup: boolean; refresh: () => Promise<void>
             <em>under your control.</em>
           </h1>
           <p>
-            Write findings, redact evidence and prepare client reports in a self-hosted workspace.
+            Write findings, redact evidence and prepare client reports in a{" "}
+            {cloud ? "private cloud" : "self-hosted"} workspace.
           </p>
         </div>
       </aside>
@@ -88,10 +99,20 @@ function Auth({ setup, refresh }: { setup: boolean; refresh: () => Promise<void>
             setError("");
             try {
               const data = new FormData(e.currentTarget);
-              await send(setup ? "setup" : "login", {
+              const res = await send(setup ? "setup" : "login", {
+                email: data.get("email"),
+                invite: data.get("invite"),
                 name: data.get("owner") || "",
                 password: data.get("password"),
               });
+              if (cloud && setup && (await res.json()).confirm) {
+                if (e.target instanceof HTMLFormElement) e.target.reset();
+                toggle(false);
+                setError(
+                  "Confirm your email, then return to this page and sign in even if the confirmation redirects to localhost.",
+                );
+                return;
+              }
               await refresh();
             } catch (err) {
               setError(message(err));
@@ -111,6 +132,25 @@ function Auth({ setup, refresh }: { setup: boolean; refresh: () => Promise<void>
                 : "Enter your owner password to unlock Kira."}
             </p>
           </div>
+          {cloud && (
+            <label>
+              Owner email
+              <input required type="email" name="email" autoComplete="email" />
+            </label>
+          )}
+          {cloud && setup && (
+            <label>
+              One-time activation code
+              <input
+                required
+                name="invite"
+                type="password"
+                autoComplete="off"
+                maxLength={64}
+                minLength={64}
+              />
+            </label>
+          )}
           {setup && (
             <label>
               Display name
@@ -139,9 +179,21 @@ function Auth({ setup, refresh }: { setup: boolean; refresh: () => Promise<void>
           <Button type="submit" disabled={busy} className="h-11">
             {setup ? "Create workspace" : "Sign in"} <ArrowRight />
           </Button>
+          {cloud && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setError("");
+                toggle(!register);
+              }}
+            >
+              {register ? "Return to sign in" : "Activate private workspace"}
+            </button>
+          )}
           <small className="row">
             <ShieldCheck />
-            Stored on your own server
+            {cloud ? "Private access · Supabase" : "Stored on your own server"}
           </small>
         </form>
       </div>
@@ -174,10 +226,11 @@ export default function Home() {
         {error && <Button onClick={() => location.reload()}>Retry</Button>}
       </main>
     );
-  if (!state.owner) return <Auth setup={state.setup} refresh={refresh} />;
+  if (!state.owner) return <Auth cloud={state.cloud} setup={state.setup} refresh={refresh} />;
   if (!state.preferences) return <main className="empty">Reload to update the workspace.</main>;
   return (
     <Workspace
+      cloud={state.cloud}
       catalog={state.catalog ?? { custom: [], defaults: { Pentest: "pentest", Bounty: "bounty" } }}
       records={state.records ?? []}
       entries={state.entries ?? []}

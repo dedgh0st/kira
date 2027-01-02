@@ -42,6 +42,7 @@ type Dialog =
   | { type: "create"; starter: string }
   | { type: "library" | "commands" };
 type Props = {
+  cloud?: boolean;
   catalog: Catalog;
   entries: Entry[];
   records: RecordData[];
@@ -52,6 +53,7 @@ type Props = {
 const destinations = { Client: "Clients", Project: "Projects", Engagement: "Engagements" } as const;
 
 export default function Workspace({
+  cloud,
   catalog,
   entries,
   records,
@@ -265,7 +267,7 @@ export default function Workspace({
           </button>
           <span className="row tiny">
             <i />
-            Self-hosted
+            {cloud ? "Private cloud" : "Self-hosted"}
           </span>
         </header>
         <div className="desk" ref={panel}>

@@ -1,6 +1,12 @@
 # Kira · Solo
 
-A self-hosted reporting workspace for a single pentester or bounty researcher. This branch is an early rewrite for personal evaluation. The previous app remains on `main`. This version starts with a separate SQLite database and does not import Supabase records.
+A single-owner reporting workspace for a single pentester or bounty researcher. This branch is an early rewrite for personal evaluation. The previous app remains on `main`. A local installation uses SQLite. A Vercel deployment uses a dedicated Supabase project. Each starts empty, with no import from the old app.
+
+## Personal cloud deployment
+
+Follow the [Vercel and Supabase guide](docs/site/operations/vercel.mdx) before deploying. The production sign-in page requires the approved owner, a single-use activation code and email confirmation for registration. Apply the [dedicated project migration](supabase/migrations/20270101000000_solo.sql) only to a new Supabase project. It closes registration to other users. Never upload the local database or private credentials.
+
+The host instructions and SQLite utilities below apply to the local deployment. See the [deployment record](docs/PHASES.md#fase-13--deployment-pribadi) for cloud verification and open checks.
 
 ## Documentation
 
@@ -220,4 +226,4 @@ Set `KIRA_VISUAL=1` for either browser suite to check horizontal overflow and sa
 
 GitHub Actions runs the checks and a separate Compose smoke test on pushes and pull requests targeting `rewrite/solo`. The browser suites run sequentially with separate temporary databases. Chromium also verifies the system clipboard. WebKit checks the copy status or manual fallback and matches Markdown against the exported ZIP.
 
-See [implementation phases](docs/PHASES.md), [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). This branch has no new project license or public deployment.
+See [implementation phases](docs/PHASES.md), [requirements](docs/KIRA-PRD.md) and [milestones](docs/KIRA-BACKLOG.md). This branch has no new project license. The personal cloud installation is restricted to one owner.

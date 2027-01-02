@@ -1,0 +1,96 @@
+---
+title: "Deploy a personal workspace on Vercel"
+description: "Run a single-owner Kira installation on Vercel with Supabase Auth, Postgres and private Storage."
+keywords: ["Vercel","Supabase","activation","cloud","domain"]
+---
+
+<Warning>
+  This is an experimental option for personal use. Vercel Hobby is for personal, non-commercial work. Check both providers' current terms and your disclosure agreements before handling client data. Use synthetic reports for the initial test.
+</Warning>
+
+## Choose a storage mode
+
+A [native installation](/operations/install) or [Compose deployment](/operations/compose) uses a local SQLite file. Vercel instances have no durable application disk. Kira detects Vercel and refuses to start a local workspace when cloud credentials are missing. Existing local records stay on their original host.
+
+```mermaid
+flowchart TB
+  Browser["Owner browser"] -->|HTTPS| API["Vercel Next.js function"]
+  API -->|Password and confirmation| Auth["Supabase Auth"]
+  API <-->|Owner JWT and revision check| PG[("Postgres workspace")]
+  API <-->|Private objects| Files["Supabase Storage"]
+  Browser -->|Signed PUT after Apply for large PNGs| Files
+  API <-->|Request only| Memory["In-memory SQLite"]
+```
+
+The function loads one versioned JSONB document containing workspace metadata, session hashes, drafts and file references. In-memory SQLite runs the same validation and transactions as the local editor. Postgres accepts an update only if the previous revision still matches. When two tabs conflict, preserve unsaved edits and reload.
+
+Evidence and final files live in a private bucket. Kira checks file digests on retrieval. Rendered PNGs larger than 4 MiB go directly to a temporary object with a signed URL. The server checks and processes that PNG and attempts to remove the temporary object. The original screenshot stays on the device.
+
+## Provision a dedicated Supabase project
+
+1. Start with a new project. The [migration](https://github.com/dedgh0st/kira/blob/rewrite/solo/supabase/migrations/20270101000000_solo.sql) installs a registration trigger on `auth.users` that rejects other accounts. Never apply it to a shared Auth project.
+2. Run the migration once in the SQL editor. Confirm RLS is enabled on `public.kira_workspace` and `kira-private` is a private Storage bucket. Leave email confirmation enabled.
+3. Generate an activation code on a trusted machine outside the repository. Keep the file private. Replace the synthetic address below with the owner's email.
+
+```bash
+umask 077
+mkdir -p "$HOME/.kira-secrets"
+node --input-type=module - owner@example.test <<'NODE'
+import { randomBytes, createHash } from "node:crypto";
+import { writeFileSync } from "node:fs";
+const code = randomBytes(32).toString("hex");
+const hash = value => createHash("sha256").update(value).digest("hex");
+writeFileSync(process.env.HOME + "/.kira-secrets/activation.txt", code, {flag:"wx",mode:0o600});
+console.log("Email hash", hash(process.argv[2].trim().toLowerCase()));
+console.log("Code hash", hash(code));
+NODE
+```
+
+4. Substitute the two hashes in the following SQL and run it privately in the project. Never commit the actual values or distribute the activation file with the app.
+
+```sql
+insert into kira_private.activation (email_hash, code_hash)
+values ('REPLACE_WITH_EMAIL_HASH', 'REPLACE_WITH_CODE_HASH');
+```
+
+## Deploy the production build
+
+Use a clean checkout of `rewrite/solo` with no local data. Select Next.js and Node 24.x. The repository's `vercel.json` uses Singapore (`sin1`) and the pinned pnpm version through Corepack. Choose a nearby database region. Set these variables only for Production.
+
+| Variable | Value |
+| --- | --- |
+| `KIRA_SUPABASE_URL` | Project URL without a trailing slash |
+| `KIRA_PUBLISHABLE_KEY` | Supabase publishable key |
+| `KIRA_OWNER_HASH` | Lowercase email SHA-256 from provisioning |
+| `ENABLE_EXPERIMENTAL_COREPACK` | `1` |
+
+Kira uses the signed-in owner's credentials under RLS. Keep service-role and database administrator keys out of Vercel. For a local cloud rehearsal set `KIRA_CLOUD=1` against an isolated test project. Never use the production database for preview branches.
+
+```bash
+vercel login
+vercel link
+vercel deploy --prod
+```
+
+Verify the linked project and team before deploying. Record the commit, deployment ID, region and verification results in a private deployment log. A CLI deployment does not enable automatic redeploys on push.
+
+## Connect a subdomain
+
+Add the exact hostname under the project's **Domains** settings. Inspect the recommended CNAME for that project. At the authoritative DNS provider, add the CNAME for the unused subdomain only. On Cloudflare use DNS only. Leave the apex, nameservers and mail records alone.
+
+Wait for Vercel to verify the hostname and issue TLS. Set **Authentication → URL Configuration → Site URL** in Supabase to your HTTPS origin. Check email delivery before registering. Supabase's built-in mailer can restrict recipients to organization team members. Configure your own SMTP provider if required.
+
+## Activate and verify
+
+1. Open the production hostname and choose **Activate private workspace**. Use the approved email, single-use code, display name and a unique password of at least 12 characters. This is the only registration path.
+2. Confirm the email, then return to the original hostname to sign in. Kira uses an explicit password login after confirmation. If the confirmation lands on localhost, return to the HTTPS site and check the Site URL setting. If signup failed, check Auth logs and mail limits before retrying. Never post a confirmation link in an issue.
+3. Create an example, apply a synthetic screenshot, finalize and download a PDF. Sign out. Check that the same download fails without authentication. Sign back in and compare the PDF.
+4. Create an encrypted backup in Settings. Test [recovery into an empty local directory](/operations/recovery). Keep backups separate from the project.
+
+## Operate within the limits
+
+- A cookie-free GET to `/api` returns `{"cloud":true,"setup":false}`. This confirms the sign-in gate only. Verify storage with an authenticated synthetic report. The local disk probe cannot measure Supabase capacity.
+- Check database size, egress and Storage usage in the provider dashboard. The bucket caps each object at 50,000,000 bytes. Backups materialize the entire workspace in memory and need temporary space. Keep workspaces small. Inspect orphaned staging objects after interrupted uploads.
+- [Supabase Free](https://supabase.com/pricing) can pause inactive projects and excludes automatic backups. Do not rely on continuous availability. Check [Vercel function limits](https://vercel.com/docs/functions/limitations) before exporting large reports.
+- Cloud setup starts empty. There is no automated local-to-cloud import or in-app MFA enrollment. The local password reset utility cannot reset Supabase Auth.
+- To roll back, stop edits, verify a backup and use a compatible previous deployment in Vercel. This does not restore Postgres or Storage. Never run the local SQLite CLI against a Supabase project.

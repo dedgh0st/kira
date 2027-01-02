@@ -1,16 +1,19 @@
+import { backup, type DatabaseSync } from "node:sqlite";
+import { tmpdir } from "node:os";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import { Encrypter } from "age-encryption";
 import { copyWorkspace, stage, validateCopy } from "../scripts/snapshot.mts";
 
 let busy = false;
-export async function encryptedBackup(passphrase: string) {
+export async function encryptedBackup(passphrase: string, source?: DatabaseSync) {
   if (busy) return;
   busy = true;
   try {
-    const { file, tmp, dispose } = stage();
+    const { file, tmp, dispose } = stage(source ? tmpdir() : undefined);
     try {
-      await copyWorkspace(file, tmp);
+      if (source) await backup(source, tmp);
+      else await copyWorkspace(file, tmp);
       validateCopy(tmp);
       const age = new Encrypter();
       age.setPassphrase(passphrase);

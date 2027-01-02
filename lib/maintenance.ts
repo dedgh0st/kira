@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { atomic, db, digest, pictureIds } from "./store.ts";
+import { atomic, db, digest, pictureIds, requestDatabase } from "./store.ts";
 import { schema } from "./model.ts";
 
 const day = 86_400_000;
@@ -16,6 +16,7 @@ function policy() {
 // Fail closed if any stored report is unreadable or a picture link is inconsistent.
 function inspect(now: number, days: number) {
   const sql = db();
+  const sizeOf = requestDatabase.getStore() ? "kira_bytes" : "length";
   const required = new Map<string, string>();
   let reports = 0,
     finals = 0,
@@ -23,7 +24,7 @@ function inspect(now: number, days: number) {
   for (const row of sql
     .prepare(`
     SELECT id,doc,NULL AS bytes FROM reports UNION ALL
-    SELECT report,doc,length(pdf)+length(docx)+length(zip) AS bytes FROM snapshots`)
+    SELECT report,doc,${sizeOf}(pdf)+${sizeOf}(docx)+${sizeOf}(zip) AS bytes FROM snapshots`)
     .iterate()) {
     const doc = schema.parse(JSON.parse(String(row.doc)));
     if (doc.id !== row.id) throw Error("Invalid report");
@@ -45,7 +46,7 @@ function inspect(now: number, days: number) {
     eligibleBytes = 0;
   for (const row of sql
     .prepare(`
-    SELECT p.id,p.report,length(p.bytes) AS size,t.touched
+    SELECT p.id,p.report,${sizeOf}(p.bytes) AS size,t.touched
     FROM pictures p LEFT JOIN picture_timers t ON p.id=t.id ORDER BY p.id`)
     .iterate()) {
     pictures++;

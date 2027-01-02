@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { template, identity, readLibraryFile, type Template } from "./finding-library.ts";
 import { definition, starterInfo, type Catalog, type Mutation } from "./report-templates.ts";
 import { canParent, entrySchema, preferences, type Entry, type Preferences } from "./workspace.ts";
@@ -8,12 +9,21 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { schema, type RecordData, type Report } from "./model.ts";
 import { derive, rotate } from "../scripts/credentials.mts";
 
+export const requestDatabase = new AsyncLocalStorage<DatabaseSync>();
 let database: DatabaseSync | undefined;
 export function db() {
+  const scope = requestDatabase.getStore();
+  if (scope) return scope;
+  if (process.env.VERCEL || process.env.KIRA_CLOUD === "1") throw Error("Missing cloud workspace");
   if (database) return database;
   const dir = path.resolve(/* turbopackIgnore: true */ process.env.KIRA_DATA || "data");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const sql = new DatabaseSync(path.join(dir, "kira.sqlite"));
+  database = openDatabase(path.join(dir, "kira.sqlite"));
+  return database;
+}
+
+export function openDatabase(file: string) {
+  const sql = new DatabaseSync(file);
   if (Number(sql.prepare("PRAGMA user_version").get()?.user_version) > 4)
     throw Error("Update Kira before opening this workspace");
   sql.exec(`
@@ -38,7 +48,7 @@ export function db() {
  PRAGMA user_version=4;
  COMMIT;
  `);
-  database = sql;
+
   return sql;
 }
 export function owner() {

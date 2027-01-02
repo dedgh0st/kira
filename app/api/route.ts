@@ -1,3 +1,5 @@
+import { cloudEnabled, cloudRequest } from "@/lib/cloud";
+import { materialize, readFile, type Remote } from "@/lib/cloud-store";
 import { libraryLimit } from "@/lib/finding-library";
 import { mutation, fileLimit } from "@/lib/report-templates";
 import type { NextRequest } from "next/server";
@@ -53,7 +55,11 @@ function file(data: Uint8Array, format: keyof typeof types, label: string) {
     },
   });
 }
-export function GET(r: NextRequest) {
+export const maxDuration = 120;
+export async function GET(r: NextRequest) {
+  return cloudEnabled() ? cloudRequest(r, get) : get(r);
+}
+async function get(r: NextRequest, remote?: Remote) {
   const q = r.nextUrl.searchParams;
   const action = q.get("action");
   const signed = authorized(r);
@@ -67,7 +73,9 @@ export function GET(r: NextRequest) {
   }
   if (!action)
     return json(
-      signed ? { setup: false, ...workspace(), records: records() } : { setup: !owner() },
+      signed
+        ? { cloud: !!remote, setup: false, ...workspace(), records: records() }
+        : { setup: !owner() },
     );
   if (!signed) return fail("Sign in required", 401);
   const id = q.get("id") || "";
@@ -75,9 +83,14 @@ export function GET(r: NextRequest) {
   if (action === "image") {
     const picture = db().prepare("SELECT bytes FROM pictures WHERE id=?").get(id);
     if (picture)
-      return new Response(new Uint8Array(picture.bytes as Uint8Array), {
-        headers: { ...headers, "Content-Type": "image/png" },
-      });
+      return new Response(
+        new Uint8Array(
+          remote ? await readFile(remote, String(picture.bytes)) : (picture.bytes as Uint8Array),
+        ),
+        {
+          headers: { ...headers, "Content-Type": "image/png" },
+        },
+      );
   }
   if (action === "snapshot") {
     if (!z.uuid().safeParse(id).success || !Number.isSafeInteger(version) || version < 1)
@@ -101,7 +114,12 @@ export function GET(r: NextRequest) {
     const row = db()
       .prepare(`SELECT ${format} AS bytes FROM snapshots WHERE report=? AND version=?`)
       .get(id, version);
-    if (row) return file(row.bytes as Uint8Array, format, "v" + version);
+    if (row)
+      return file(
+        remote ? await readFile(remote, String(row.bytes)) : (row.bytes as Uint8Array),
+        format,
+        "v" + version,
+      );
   }
   return fail("Not found", 404);
 }
@@ -123,6 +141,9 @@ async function limited(r: NextRequest, max: number) {
   return Buffer.concat(parts);
 }
 export async function POST(r: NextRequest) {
+  return cloudEnabled() ? cloudRequest(r, post) : post(r);
+}
+async function post(r: NextRequest, remote?: Remote) {
   const q = r.nextUrl.searchParams;
   const action = q.get("action");
   if (r.headers.get("x-kira") !== "1" || r.headers.get("sec-fetch-site") === "cross-site")
@@ -171,7 +192,8 @@ export async function POST(r: NextRequest) {
         const passphrase = secret.parse(input.passphrase);
         if (current === passphrase || passphrase.trim().length < 12)
           return fail("Use a separate backup passphrase of at least 12 characters.");
-        const body = await encryptedBackup(passphrase);
+        if (remote) await materialize(db(), remote);
+        const body = await encryptedBackup(passphrase, remote ? db() : undefined);
         if (!body) return fail("A backup is already running. Retry shortly.", 409);
         const name =
           "Kira-" + new Date().toISOString().slice(0, 19).replaceAll(":", "-") + ".sqlite.age";
@@ -259,6 +281,7 @@ export async function POST(r: NextRequest) {
         return fail("Complete the review first");
       const format = z.enum(["pdf", "docx", "zip"]).parse(input.format);
       const issuedOn = new Date().toISOString().slice(0, 10);
+      const reset = remote ? await materialize(db(), remote, id) : undefined;
       const result = await render(
         doc,
         final ? "v" + version : "DRAFT",
@@ -270,7 +293,7 @@ export async function POST(r: NextRequest) {
           },
         revisions(id),
         issuedOn,
-      );
+      ).finally(() => reset?.());
       if (!final) return file(result[format], format, "draft");
       const inserted = db()
         .prepare(

@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   output: process.env.KIRA_STANDALONE === "1" ? "standalone" : undefined,
   serverExternalPackages: ["pdfmake", "docx", "sharp"],
+  outputFileTracingIncludes: { "/api": ["./public/fonts/*.ttf"] },
   devIndicators: false,
   poweredByHeader: false,
   async headers() {
@@ -15,7 +16,11 @@ const config: NextConfig = {
           {
             key: "Content-Security-Policy",
             value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline' " +
+              "default-src 'self'; " +
+              (process.env.KIRA_SUPABASE_URL
+                ? "connect-src 'self' " + new URL(process.env.KIRA_SUPABASE_URL).origin + "; "
+                : "") +
+              "script-src 'self' 'unsafe-inline' " +
               (process.env.NODE_ENV === "development" ? "'unsafe-eval'" : "") +
               "; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
           },
