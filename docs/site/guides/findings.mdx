@@ -1,0 +1,27 @@
+---
+title: "Write and reuse findings"
+description: "Record severity, affected assets and verification results without changing earlier deliverables."
+keywords: ["CVSS","templates","findings","retest"]
+---
+
+## Record a finding
+
+Add a finding or open **Finding library** and select **Insert**. The editor creates an independent copy. Add one endpoint per **Add asset** entry. For a rehearsal, use `https://portal.example.test/account` and a fictional user.
+
+- Describe what happened, who was affected and what change would resolve it. Attach [reviewed evidence](/guides/evidence) and give each figure a caption.
+- Choose a manual severity or complete the **Calculator** for CVSS 3.1 or 4.0. A valid base vector determines severity until you clear it.
+- Choose **Generate ID** for a reference that survives reordering. Blank IDs use positional labels such as F1. Resolve duplicates before finalizing.
+
+## Reuse a design
+
+Open **Report templates → New template**. Choose a cover, edit the section order and add generic starter text. Use **Insert variable** for the client name. Keep each token in one formatting run. Select **Preview** and **Save template**, then **Set default** for the intended report type.
+
+![Template builder with a cover layout and live report preview](/images/builder.png)
+
+Template changes affect future reports. Hidden sections retain their draft content. Exported template JSON includes hidden sections and starter text in plaintext. Check every field before sharing it.
+
+## Track a retest
+
+After [issuing a final](/guides/export), open **Compare & retest** on a finding that also exists in the baseline. Select the earlier final, choose **Retest against v…**, add the result and notes, then wait for **Saved**. Set the tracking status separately. Recording a retest does not mark a finding Fixed.
+
+Use **Compare versions** in review to inspect changes. Kira matches findings by internal ID, so keep the original finding when renaming it.

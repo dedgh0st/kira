@@ -1,0 +1,43 @@
+---
+title: "Run on a private VM"
+description: "Place a single Compose installation behind a VPN and a TLS reverse proxy on the same VM."
+keywords: ["cloud","VM","VPN","Caddy","TLS","firewall"]
+---
+
+<Warning>
+  This is a reference design for a private evaluation. No cloud provider has been tested. Remote access adds network, proxy, administrator and snapshot exposure. Keep client data local until you have reviewed these risks.
+</Warning>
+
+## Prepare the host
+
+1. Provision one patched Linux VM with private networking, VPN access and an encrypted persistent block disk. Restrict cloud console, key management, disk attachment and snapshot permissions. Disable automatic disk deletion on VM replacement.
+2. Use a dedicated mount for Docker storage on the encrypted disk. Provision it **before** starting Docker. Configure service startup to fail if the disk is absent. Confirm the volume mountpoint with `docker volume inspect` and its filesystem with `findmnt -T`. A VM root disk that disappears on rebuild cannot protect the workspace.
+3. Deny public inbound traffic in both the cloud firewall and host firewall, including IPv6. Limit SSH to the administration VPN. Keep TCP 3000 on loopback. Allow TCP 443 from the owner's VPN address only after setup. Restrict outbound connections to required infrastructure and updates.
+4. [Deploy Compose](/operations/compose). From the operator workstation, replace the example host below with your private DNS name.
+
+```bash
+ssh -N -L 127.0.0.1:3100:127.0.0.1:3000 operator@vm.example.test
+```
+
+Open `http://127.0.0.1:3100` on the workstation, claim the owner account, then close the tunnel. Check that a cookie-free GET to `/api` on the VM now reports setup as false.
+
+## Terminate HTTPS on the VM
+
+Example Caddy 2 configuration for a private DNS record and a certificate issued by your internal CA. Replace the hostname and certificate paths. Protect the key with filesystem permissions and install the CA on authorized devices.
+
+```caddyfile
+kira.example.test {
+    tls /etc/caddy/kira.crt /etc/caddy/kira.key
+    reverse_proxy 127.0.0.1:3000 {
+        header_up X-Forwarded-Proto https
+    }
+}
+```
+
+Validate with `caddy validate --config /etc/caddy/Caddyfile` before reloading. Keep caching, body tracing and access logs disabled. Ensure upstream request limits accommodate a 32 MiB rendered image. Never pass arbitrary client-supplied forwarding headers to the backend.
+
+## Verify the boundary
+
+From the approved VPN device, check `curl -fsS https://kira.example.test/api` without disabling certificate checks. Confirm the Secure cookie after sign-in. From outside the allowed network, the VM should have no reachable web or SSH listener. If accessible, close ingress and review both firewall layers.
+
+Keep one writer. Before replacing a VM, stop and fence the previous host so it cannot remount the disk. Transfer [verified encrypted backups](/operations/recovery) to separate access-controlled storage. Rehearse recovery onto a new disk, monitor [capacity and backup age](/operations/monitoring) and renew the TLS certificate before expiry.

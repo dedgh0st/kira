@@ -1,0 +1,148 @@
+---
+title: "Evaluate on Kubernetes"
+description: "Use one Pod, exclusive storage and private port forwarding to rehearse a replacement."
+keywords: ["Kubernetes","PVC","Recreate","NetworkPolicy","Secret"]
+---
+
+<Warning>
+  Schema-checked example only. Pod replacement and storage durability require a test on your cluster. A single private host is simpler. Avoid shared clusters whose administrators must not see the reports.
+</Warning>
+
+Use a dedicated namespace, a NetworkPolicy-enforcing CNI and a CSI storage class supporting **ReadWriteOncePod**, local filesystem semantics, SQLite locking, hard links and durable sync. Use encrypted block storage formatted with a compatible filesystem. Verify the reclaim policy before creating a claim. Avoid NFS, object mounts, autoscaling and concurrent writers.
+
+## Prepare the image and credentials
+
+Build the repository Dockerfile for the node architecture. Push to your private registry and replace the image reference below with its immutable digest. Replace `encrypted-block` with the reviewed class. The example requests are starting values for a synthetic trial. Measure peak memory while exporting your largest expected report.
+
+Use a dedicated read-only registry credential in a private Docker config file. Set `REGISTRY_CONFIG` to its path. Check your kubectl context before running these commands.
+
+```bash
+kubectl config current-context
+kubectl create namespace kira-lab
+kubectl -n kira-lab create secret generic kira-pull \
+  --type=kubernetes.io/dockerconfigjson \
+  --from-file=".dockerconfigjson=$REGISTRY_CONFIG"
+```
+
+Restrict Secret reads, Pod creation, exec and port forwarding with RBAC. Enable Secret encryption at rest. The Secret authenticates image pulls only. Kira creates the owner interactively. There is no bootstrap password environment variable.
+
+## Save the manifest as kira.yaml
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: isolate-kira
+spec:
+  podSelector:
+    matchLabels:
+      app: kira
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress: []
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kira-data
+spec:
+  accessModes: [ReadWriteOncePod]
+  storageClassName: encrypted-block
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kira
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: kira
+  template:
+    metadata:
+      labels:
+        app: kira
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: kira-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kira
+          image: registry.example.test/private/kira:replace-me
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: KIRA_DATA
+              value: /data
+            - name: NEXT_TELEMETRY_DISABLED
+              value: "1"
+          ports:
+            - name: http
+              containerPort: 3000
+          volumeMounts:
+            - name: workspace
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /api
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+      volumes:
+        - name: workspace
+          persistentVolumeClaim:
+            claimName: kira-data
+```
+
+## Check persistence after replacement
+
+1. Validate and apply the manifest. Readiness opens SQLite and may migrate it. A ready Pod can still have unclaimed setup. Liveness checks the socket only.
+
+   ```bash
+   kubectl -n kira-lab apply --dry-run=server -f kira.yaml
+   kubectl -n kira-lab apply -f kira.yaml
+   kubectl -n kira-lab rollout status deployment/kira
+   kubectl -n kira-lab get pvc,pods -o wide
+   kubectl -n kira-lab port-forward deployment/kira 3100:3000
+   ```
+
+2. Use `http://127.0.0.1:3100` to create the owner and a synthetic report. Apply an image, finalize, download the PDF and record its SHA-256. [Back up](/operations/recovery) in Settings. Record the Pod name and bound volume. End the port forward.
+3. Replace the Pod through a rollout. Never force-delete a Pod or detach storage while a writer might still be running.
+
+   ```bash
+   kubectl -n kira-lab rollout restart deployment/kira
+   kubectl -n kira-lab rollout status deployment/kira
+   kubectl -n kira-lab get pvc,pods -o wide
+   kubectl -n kira-lab port-forward deployment/kira 3100:3000
+   ```
+
+4. Require a new Pod, the same bound volume, the existing owner, the same picture and an identical final PDF hash. If setup reappears, stop and inspect the claim. If the Pod stays Pending, check CSI support and attachment events. Do not relax exclusive access to clear an attachment error.
+
+There is no Service or Ingress in this trial. NetworkPolicy does not isolate node administrators. Verify your CNI permits kubelet probes and authorized port forwarding while blocking access from other workloads.

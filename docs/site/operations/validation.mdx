@@ -1,0 +1,18 @@
+---
+title: "Tested environments and limits"
+description: "Distinguish local rehearsal results from deployment examples that still need infrastructure testing."
+keywords: ["support","verification","versions","limitations"]
+---
+
+The documentation targets Kira Solo 0.2.0 on [rewrite/solo](https://github.com/dedgh0st/kira/tree/rewrite/solo), using application revision [326da6f](https://github.com/dedgh0st/kira/commit/326da6f). Use synthetic data until you repeat the checks on your host.
+
+| Environment | Checked | Remaining checks |
+| --- | --- | --- |
+| Linux x64, Node 24.22.3, pnpm 11.25.0, Next.js 16.5.3 | Fresh checkout from a Git archive, frozen offline install with a populated package cache, production build and loopback startup | Cold downloads, target filesystem and OS |
+| Chromium and SQLite schema 4 | Create owner, sample report, finalize, encrypt with GnuPG 2.4.7, verify, restore to a new directory, reject old session and compare the issued PDF byte for byte after login | Repeat with images, real retention requirements and representative storage sizes |
+| Docker Engine 29.9.2 and Compose 2.40.3 | Compose configuration and isolated standalone server in a local test image. Setup, process restart, sign-in and snapshot verification used temporary storage. | Full Dockerfile build, container replacement and named-volume recovery |
+| Private VM and Caddy 2 | Reference configuration only | Test provider firewall, TLS, disk attachment, backup transfer and restore |
+| Kubernetes | NetworkPolicy, claim and Deployment checked against strict Kubernetes 1.32.0 JSON schemas | Run server dry-run, CSI locking checks, network isolation and [replacement drill](/operations/kubernetes) on your cluster |
+| Python 3.12.14 | A healthy synthetic workspace, a two-day-old verification marker and a stopped test server produced the expected probe states | Alert routing, thresholds and host failure detection |
+
+The five product screenshots use synthetic data from the Phase 11 browser tests. The [release checklist](https://github.com/dedgh0st/kira/blob/rewrite/solo/docs/RELEASE.md) covers document readers, load fixtures, schema rollback and dependency review. Confirm the actual results before relying on a particular reader or delivery format.

@@ -1,0 +1,32 @@
+---
+title: "Kira Solo"
+description: "Write a pentest report or bug bounty submission in your own private workspace."
+keywords: ["Kira","solo","pentest","bug bounty"]
+---
+
+import { TopicFinder } from "/snippets/topic-finder.jsx";
+
+Kira keeps drafts, edited evidence and issued files together on one host. Use this guide with the **rewrite/solo** branch. It starts a separate workspace and has no Supabase import from the older app.
+
+<TopicFinder />
+
+<Columns cols={2}>
+  <Card title="Write your first report" icon="file-lines" href="/guides/first-report">
+    Create the owner account and download a sample PDF using fictional findings.
+  </Card>
+  <Card title="Install on one host" icon="server" href="/operations/install">
+    Choose native Node.js or Compose and check the private setup screen.
+  </Card>
+  <Card title="Protect a screenshot" icon="image" href="/guides/evidence">
+    See what leaves your device when you select Apply.
+  </Card>
+  <Card title="Rehearse recovery" icon="rotate-left" href="/operations/recovery">
+    Verify an encrypted copy and recover a final report on another port.
+  </Card>
+</Columns>
+
+<Warning>
+  This rewrite is for personal evaluation. Keep first setup private. Anyone who reaches an empty workspace can claim the owner account. Start with synthetic content and [review the risks](/operations/security) before storing client data.
+</Warning>
+
+![Kira dashboard with three synthetic reports and links to engagements and findings](/images/dashboard.png)

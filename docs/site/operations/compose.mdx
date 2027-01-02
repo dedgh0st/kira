@@ -1,0 +1,33 @@
+---
+title: "Deploy with Docker Compose"
+description: "Build from the rewrite branch, confirm persistence and prepare a safe rollback."
+keywords: ["Docker","Compose","upgrade","rollback"]
+---
+
+Use Docker Engine with Compose v2 on a trusted host. Start in a checkout of `rewrite/solo` with port 3000 free. The Dockerfile builds with Node 24.22.3 and pnpm 11.25.0. The final image runs the standalone server as the `node` user.
+
+```bash
+docker compose config -q
+docker compose up --build -d
+docker compose ps
+curl --retry 10 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:3000/api
+```
+
+Compose binds `127.0.0.1:3000` and mounts the project-scoped `reports` volume at `/data`. The image sets `KIRA_DATA=/data`. The container listens on all interfaces inside its network. Keep untrusted containers off that network. The supplied Compose file has no built-in health check.
+
+## Confirm persistence
+
+[Create the owner and example](/guides/first-report). Wait for **Saved**, then run `docker compose restart kira`. Repeat the curl check without cookies. Expect setup to be false. Sign in, reopen the report and inspect a figure or final file.
+
+<Warning>
+  Keep the same Compose project name across restarts. Changing it can select a new volume. Avoid `docker compose down --volumes` and volume pruning on a host with real data.
+</Warning>
+
+## Upgrade or roll back
+
+1. Record the commit, project name and image ID with `docker compose images`. Retain the old build. Freeze edits and [verify an encrypted backup](/operations/recovery).
+2. Build the reviewed revision with `docker compose build kira`. Stop the old service before starting the new one. Run `docker compose up -d kira` in the same project. The first API request can migrate the database.
+3. Check setup, login, report counts and a known download. If they differ, stop the service and preserve the upgraded volume for diagnosis.
+4. For rollback, use the **previous revision** and its **pre-upgrade** backup. Build a fresh recovery project and [restore separately](/operations/recovery#recover-a-compose-volume). Keep both workspaces until you verify the replacement. Edits after the backup need separate reconciliation.
+
+If installation fails while fetching Node or pnpm, check registry access and the builder's trusted certificates. If startup fails after a volume change, confirm the container user can write to `/data`. See [tested environments](/operations/validation) for build limits.

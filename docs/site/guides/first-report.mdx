@@ -1,0 +1,29 @@
+---
+title: "Create your first report"
+description: "Set up the owner account and inspect a sample PDF before entering client data."
+keywords: ["setup","owner","example","PDF"]
+---
+
+Start with a [local installation](/operations/install) or [Docker Compose](/operations/compose). Keep port 3000 accessible only from your machine.
+
+<Steps>
+  <Step title="Claim the workspace">
+    Open [Kira on loopback](http://127.0.0.1:3000). Enter your **Display name** and a unique password of 12–256 characters. Store it in a password manager and select **Create workspace**. Recovery requires access to the host.
+
+    If an existing installation asks you to create an owner again, stop. Check the mounted volume and `KIRA_DATA` before writing anything.
+  </Step>
+  <Step title="Explore a sample">
+    Select **Create example** on the empty dashboard. Open **Inactive sessions remain open** in **Customer portal assessment**. Change the description to describe a fictional user who can still read a page after the idle timeout. Wait for **Saved**.
+  </Step>
+  <Step title="Review the result">
+    Select **Review & export**. Under **Download draft**, choose **PDF**. Open the file and check the finding, client and page breaks. A draft download leaves the report editable.
+  </Step>
+</Steps>
+
+## Start your own assessment
+
+Choose **New report** and select **Pentest** or **Bug bounty**. Pick a template. Enter the intended client or program, dates and scope under **Overview**. Use **File under** to associate a project or engagement if you need one.
+
+Workspace notes and engagement assets stay outside exports. Copy the agreed scope into the report yourself. Moving a report between clients keeps the original name in the report, so check it before delivery.
+
+Continue with [findings and templates](/guides/findings) or [prepare a bounty submission](/guides/export#bug-bounty).

@@ -1,0 +1,68 @@
+---
+title: "SQLite schema and retention"
+description: "Locate the working draft, issued snapshots and stored image bytes before planning a migration."
+keywords: ["SQLite","ERD","schema","pictures","retention"]
+---
+
+The database lives at `$KIRA_DATA/kira.sqlite` or `./data/kira.sqlite` by default. A report row stores the current document as JSON. Each finalized revision adds a snapshot with its own document and three file blobs. Findings and retests live inside the JSON.
+
+```mermaid
+erDiagram
+    reports ||--o{ snapshots : issues
+    reports ||--o{ pictures : owns
+    pictures ||--o| picture_timers : tracks
+    directory o|--o{ directory : contains
+    reports {
+        TEXT id PK
+        TEXT doc
+        INTEGER version
+        INTEGER changed
+        INTEGER archived
+    }
+    snapshots {
+        TEXT report PK,FK
+        INTEGER version PK
+        TEXT doc
+        BLOB pdf
+        BLOB docx
+        BLOB zip
+    }
+    pictures {
+        TEXT id PK
+        TEXT report FK
+        TEXT digest
+        BLOB bytes
+    }
+    picture_timers {
+        TEXT id PK,FK
+        INTEGER touched
+    }
+    directory {
+        TEXT id PK
+        TEXT parentId FK
+        TEXT kind
+        TEXT name
+    }
+```
+
+This diagram shows selected columns and SQL references. Drafts and finals reference picture IDs inside their JSON. The application checks those links. Pictures are unique by report and digest. A draft can stop referencing an image while a final still needs it.
+
+| Other tables | Purpose |
+| --- | --- |
+| `owner`, `sessions` | Single account, login state and expiring session hashes |
+| `preferences`, `directory` | Branding defaults and workspace organization |
+| `templates` | Reusable finding content |
+| `report_templates`, `report_defaults` | Designs and per-mode defaults |
+| `maintenance` | Cleanup interval and last run |
+
+## Migrate safely
+
+Kira enables foreign keys and secure deletion and sets a five-second busy timeout. On first connection it initializes or upgrades schemas 1–3 to version 4 in a transaction. Newer schemas are rejected. Version 4 initializes picture timers with a new grace period. The storage utility accepts versions 1–4.
+
+Stop competing writers and [test recovery](/operations/recovery) before opening an older database. An older binary may discard fields even when the schema number matches. Use the matching pre-upgrade copy for rollback.
+
+## Image retention
+
+In **Settings → Storage & backup**, automatic cleanup starts off. Choose 7, 30 or 90 days and confirm with the owner password. A signed-in workspace load triggers a check once at least 24 hours have passed since the last check or policy change. An idle server has no background sweep.
+
+**Review cleanup** can remove unused images after 24 hours. Kira checks saved drafts, archived reports, logos and final snapshots. An unreadable document or missing reference stops cleanup. Review the count and size before confirming. Deleting images can free reusable database pages without reducing disk usage. Backups and downloads have independent lifetimes.

@@ -1,0 +1,45 @@
+---
+title: "Monitor without collecting client data"
+description: "Probe workspace availability, disk headroom and backup freshness with a local script."
+keywords: ["monitoring","alerts","dashboard","latency","health"]
+---
+
+Kira has no dedicated metrics endpoint. A cookie-free GET to `/api` returns setup state and exercises SQLite. It can initialize or migrate the database. Start monitoring after claiming the workspace. Never give the probe an owner cookie.
+
+## Run the local probe
+
+Use Python 3 on the host. The [example script](https://github.com/dedgh0st/kira/blob/rewrite/solo/docs/examples/monitor.py) uses only the standard library. Run it from the checkout with the actual data filesystem and a protected timestamp file. For Compose, select the backing filesystem of the named volume. The probe needs filesystem statistics, not access to reports.
+
+```bash
+python3 docs/examples/monitor.py "$KIRA_DATA" "$HOME/.kira-last-verified"
+```
+
+Have your backup job run `touch "$HOME/.kira-last-verified"` **only after** decrypting and verifying the backup and confirming the off-host transfer. A missing marker triggers an alert. Check the system clock and restrict writes to that job.
+
+Schedule the probe once per minute with an external supervisor. It prints one JSON record and exits 0 when healthy or 1 on an alert. Capture a nonzero exit even if no JSON arrives. Connect the supervisor to your private notification channel. Add a separate host heartbeat so a powered-off machine cannot fail silently.
+
+## Example dashboard and alert rules
+
+These thresholds are starting points for a daily backup. Adjust them to the largest report and the agreed recovery window. The probe evaluates individual samples. Configure consecutive failures, trends and notifications in your monitoring system.
+
+| Panel | Example rule | Response |
+| --- | --- | --- |
+| Availability | `ready=false` twice or no sample for 3 minutes | Check host, process and mount. If setup reopened, restrict access immediately. |
+| Probe errors | Count `http_status` of 0 or 500–599 over 5 minutes | Check connectivity for 0. Inspect database access and resource pressure for 5xx. |
+| Latency | `slow_probe` above 2 seconds for 3 probes | Compare CPU, memory, disk I/O and overlapping exports. |
+| Disk | `low_disk` below 15% free or `storage_unknown` | Verify the mount. Expand storage before a backup or export. Never delete SQLite side files. |
+| Verified backup age | `backup_stale` after 26 hours, future timestamp or `backup_unknown` | Inspect the backup job and off-host destination. Rehearse a restore before clearing the alert. |
+
+Probe latency covers one API request. For overall request errors, count status classes at the private proxy without logging URLs. Exclude query strings, bodies, cookies, client names, IP addresses, image identifiers, tokens and report text from metrics, logs and alerts.
+
+## Rehearse a failure
+
+On a disposable installation with a healthy disk, use a temporary marker. This GNU/Linux example simulates a missed backup without changing the real checkpoint.
+
+```bash
+marker=$(mktemp)
+touch -d '2 days ago' "$marker"
+python3 docs/examples/monitor.py "$KIRA_DATA" "$marker"
+```
+
+Expect `backup_stale` and exit 1. Delete only the test marker. To test unavailability, stop the disposable server and run the probe with a fresh test marker. Expect `workspace_unavailable` and status 0 **in the JSON**. The process still exits 1. Restart, check recovery and confirm the external notification path separately.

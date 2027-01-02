@@ -1,0 +1,49 @@
+---
+title: "Install on a private host"
+description: "Run the production build on loopback and confirm which directory will hold the database."
+keywords: ["Node.js","pnpm","installation","KIRA_DATA"]
+---
+
+Use Git, Node.js 24.15 or later within 24.x, Corepack and pnpm 11.25.0. Allow network access for package downloads. Use a dedicated unprivileged account and an encrypted local disk. For containers, follow [Docker Compose](/operations/compose) instead.
+
+## Build the rewrite
+
+```bash
+git clone --branch rewrite/solo https://github.com/dedgh0st/kira.git
+cd kira
+git rev-parse HEAD
+corepack enable
+corepack install --global pnpm@11.25.0
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+Record the commit for recovery. Keep real data outside the checkout. Run these commands in Bash on the host.
+
+```bash
+umask 077
+export KIRA_DATA="$HOME/.local/share/kira"
+mkdir -p "$KIRA_DATA"
+pnpm start
+```
+
+Keep this terminal open. Set the same absolute `KIRA_DATA` in every maintenance shell and service definition. Without it Kira uses `data/kira.sqlite` relative to the working directory. The database contains plaintext. Never use a web-accessible directory.
+
+## Check first boot
+
+In another terminal, run the following without cookies.
+
+```bash
+curl -fsS http://127.0.0.1:3000/api
+```
+
+A fresh installation returns `{"setup":true}`. [Create the owner](/guides/first-report) immediately. Repeat the check and expect `{"setup":false}`. This GET opens SQLite and can initialize or migrate the database. Take a verified backup **before** probing a new build against existing data.
+
+## Fix startup issues
+
+- **Address already in use** — check which service owns port 3000. For a separate test workspace, choose another directory and use `pnpm start -p 3100`.
+- **Cannot open database** — check the service user's directory ownership, free space and mount. SQLite needs permission to create files beside the database.
+- **Unexpected setup screen** — stop the service. Compare the working directory, environment and volume with the last good deployment.
+- **Draft conflict** — copy pending edits to protected storage, reload and reconcile changes. Check for a second tab or another process using the same database.
+
+Use `pnpm dev` only for development. Keep one running Kira instance per workspace.

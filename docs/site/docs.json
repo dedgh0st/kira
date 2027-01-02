@@ -1,0 +1,77 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Kira",
+  "colors": {
+    "primary": "#007765",
+    "light": "#45E1BF",
+    "dark": "#005A4D"
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/dedgh0st/kira/tree/rewrite/solo"
+      }
+    ]
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Write reports",
+        "groups": [
+          {
+            "group": "Start here",
+            "pages": [
+              "index",
+              "guides/first-report"
+            ]
+          },
+          {
+            "group": "Prepare a deliverable",
+            "pages": [
+              "guides/findings",
+              "guides/evidence",
+              "guides/export"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Self-host",
+        "groups": [
+          {
+            "group": "Run Kira",
+            "pages": [
+              "operations/install",
+              "operations/compose",
+              "operations/architecture",
+              "operations/security"
+            ]
+          },
+          {
+            "group": "Protect data",
+            "pages": [
+              "operations/database",
+              "operations/recovery"
+            ]
+          },
+          {
+            "group": "Infrastructure",
+            "pages": [
+              "operations/cloud",
+              "operations/kubernetes",
+              "operations/monitoring",
+              "operations/validation"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "logo": {
+    "light": "/images/kira-light.svg",
+    "dark": "/images/kira-dark.svg"
+  },
+  "favicon": "/images/favicon.svg"
+}

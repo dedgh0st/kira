@@ -1,0 +1,20 @@
+---
+title: "Redact and annotate evidence"
+description: "Cover sensitive pixels on the device and check the exact frame you intend to upload."
+keywords: ["Evidence Studio","redact","pixelate","blur","screenshot"]
+---
+
+In a saved finding, paste, drop or select PNG or JPEG files. Each input can be up to 24 MiB and 16 megapixels. A finding can hold 40 images. Evidence Studio opens them one at a time.
+
+![Evidence Studio showing a fictional session screen, numbered steps, annotation tools and zoom controls](/images/studio.png)
+
+1. Press **C** to crop unnecessary context. Press **D** for **Redact** and cover each secret with an opaque mask. Include margins around text and check repeated values in other parts of the image.
+2. Use rectangles, arrows, highlights and step numbers to guide the reader. Press **V** to move or resize an object. You can undo edits while the frame is open.
+3. Select **Preview** and click the zoom percentage for actual size. Check browser tabs, addresses, notifications and any magnified regions. Go back and adjust the mask if needed.
+4. Select **Apply**. Only the flattened PNG leaves the browser for this image. The server accepts up to 32 MiB for the render. Add a caption, confirm the privacy check and wait for **Saved**. Reopen the figure to inspect the stored result.
+
+<Warning>
+  Blur and pixelation can leave details readable. Use solid redaction for secrets. The original file and clipboard remain on your device. If you already uploaded a secret, follow the [incident steps](/operations/security#respond-to-an-exposure).
+</Warning>
+
+**Skip** drops one frame. **Cancel** drops the rest of the queue. Previously applied images stay uploaded. Editing again starts from the saved pixels with an empty undo history. Removing a figure from a draft leaves earlier finals and backups intact.

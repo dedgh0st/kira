@@ -2,6 +2,21 @@
 
 A self-hosted reporting workspace for a single pentester or bounty researcher. This branch is an early rewrite for personal evaluation. The previous app remains on `main`. This version starts with a separate SQLite database and does not import Supabase records.
 
+## Documentation
+
+The [Mintlify site](docs/site/index.mdx) has separate paths for [report authors](docs/site/guides/first-report.mdx) and [operators](docs/site/operations/install.mdx). Review [tested environments](docs/site/operations/validation.mdx) before trying the private VM or Kubernetes examples.
+
+To preview the docs separately from the application, use Node 24 and pnpm 11.25.0. Run each command from the directory containing [docs.json](docs/site/docs.json). The first run downloads the CLI and preview assets.
+
+```sh
+cd docs/site
+pnpm dlx mint@4.3.206 validate
+pnpm dlx mint@4.3.206 broken-links
+pnpm dlx mint@4.3.206 dev --no-open --port 3312
+```
+
+Open [the local documentation](http://localhost:3312). Use **Find a topic** on the home page without signing in, or switch between **Write reports** and **Self-host**. Mintlify’s global search requires CLI login in local preview. Add new pages to the navigation and [topic finder](docs/site/snippets/topic-finder.jsx) and keep all screenshots synthetic. Only `docs/site` is the Mintlify root. The planning files in `docs/` and the [local monitoring probe](docs/examples/monitor.py) live outside it.
+
 ## Run locally
 
 Use Node.js 24.15 or later in the 24.x line and pnpm 11.25.0. Package installation needs internet access. The installed application uses local fonts, server storage and renderers.

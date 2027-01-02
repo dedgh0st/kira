@@ -62,7 +62,7 @@ Branch `rewrite/solo` memakai nomor fase untuk mengurutkan pekerjaan. [Backlog a
 | Fase | Fokus | Target |
 | --- | --- | --- |
 | 11 | Poles UI · selesai | Ikon, detail komponen, animasi dan pemeriksaan lintas browser. |
-| 12 | Dokumentasi Mintlify · direncanakan | Panduan pengguna dan operator, diagram arsitektur, instalasi hingga monitoring. |
+| 12 | Dokumentasi Mintlify · tersedia di repo | Panduan pengguna dan operator, diagram arsitektur, instalasi hingga monitoring. |
 
 ## Fase 11 · Poles UI
 
@@ -89,7 +89,11 @@ Jalankan `pnpm test:e2e` untuk memeriksa kontrol di editor, Evidence Studio, pus
 
 ## Fase 12 · Dokumentasi Mintlify
 
-Susun halaman MDX di repo agar perubahan panduan bisa ditinjau bersama perubahan aplikasi. Sediakan jalur baca terpisah untuk pengguna dan pengelola instalasi. Gunakan contoh sintetis. Untuk cloud dan Kubernetes, pertahankan satu proses Kira yang menulis ke satu database SQLite.
+[Konfigurasi Mintlify](site/docs.json) memisahkan panduan [pengguna](site/guides/first-report.mdx) dan [operator](site/operations/install.mdx). Lihat [cara pratinjau](../README.md#documentation) dan [cakupan uji](site/operations/validation.mdx). Semua contoh memakai data sintetis dengan satu proses Kira yang menulis ke satu database SQLite.
+
+**Verifikasi lokal.** Mint CLI 4.3.206 meloloskan build, validasi dan pemeriksaan tautan. Chromium membuka 15 halaman. Tiga diagram Mermaid berhasil dirender. Latihan restore menghasilkan PDF identik dan menolak sesi lama. [Probe](examples/monitor.py) mendeteksi backup yang terlambat serta server yang dihentikan.
+
+**Batas pengujian.** Runtime standalone diuji dalam container terisolasi memakai image lokal. Build Dockerfile penuh dan pemulihan volume Compose masih perlu diuji. Contoh VM belum dijalankan. Manifest Kubernetes lolos validasi skema 1.32.0. Penggantian Pod dan persistensi PVC masih memerlukan cluster uji.
 
 | Bagian | Isi dan contoh yang harus tersedia |
 | --- | --- |

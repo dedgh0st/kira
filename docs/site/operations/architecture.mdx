@@ -1,0 +1,67 @@
+---
+title: "Architecture and trust boundaries"
+description: "Follow a screenshot, a saved revision and an issued report across Kira’s browser and server."
+keywords: ["architecture","Mermaid","SQLite","autosave"]
+---
+
+Kira runs a Next.js server and local document renderers on one host. The browser edits screenshots. The server controls access to persisted reports, pictures, versions and exports.
+
+```mermaid
+flowchart TB
+  subgraph Device["Owner device"]
+    Input["File or clipboard"] --> Editor["Evidence Studio"]
+    UI["Report editor"]
+    Files["Downloads"]
+  end
+  subgraph Host["Private host"]
+    API["Next.js /api and session checks"]
+    API --> Sharp["Sharp PNG processing"]
+    Sharp --> DB[("SQLite")]
+    API <--> DB
+    API --> Render["PDF, DOCX and ZIP renderers"]
+    DB --> Render
+    Render --> API
+    DB --> Backup["Snapshot and encryption"]
+  end
+  Editor -->|Apply flattened PNG| API
+  UI <-->|Draft JSON and picture IDs| API
+  API -->|Export| Files
+  Backup -->|Encrypted copy| Vault["Separate backup storage"]
+```
+
+The diagram shows the local deployment. A [private reverse proxy](/operations/cloud) that terminates TLS can read request bodies, cookies and exports. Treat its administrators as trusted. Downloads cross another boundary when you share them.
+
+## From editing to delivery
+
+```mermaid
+sequenceDiagram
+  actor Owner
+  participant Browser
+  participant API
+  participant DB as SQLite
+  Owner->>Browser: Select screenshot and edit locally
+  Browser->>Browser: Preview flattened pixels
+  alt Skip or cancel before Apply
+    Browser->>Browser: Drop pending frame
+  else Apply
+    Browser->>API: Send rendered PNG
+    API->>DB: Store processed image for saved report
+    API-->>Browser: Picture reference
+    Browser->>API: Autosave document and expected revision
+    API->>DB: Check version and references
+    alt Draft conflict
+      API-->>Browser: 409, preserve local edits
+    else Saved
+      API-->>Browser: New revision
+      Owner->>Browser: Review and confirm finalization
+      Browser->>API: Finalize saved revision
+      API->>DB: Read revision and referenced images
+      API->>API: Validate and render all formats
+      API->>DB: Insert snapshot if revision still matches
+      Browser->>API: Download issued file
+      API-->>Browser: Stored bytes
+    end
+  end
+```
+
+Image upload and draft save are separate requests. A failed save can leave an unused image. [Retention](/operations/database#image-retention) checks references before deletion. A draft export renders the saved revision without inserting a final snapshot. Rendering happens in memory, so large reports compete with the API for resources.

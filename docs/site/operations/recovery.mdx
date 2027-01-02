@@ -1,0 +1,78 @@
+---
+title: "Back up and restore"
+description: "Create an encrypted snapshot, verify its contents and recover into an empty directory."
+keywords: ["backup","restore","age","GnuPG","integrity"]
+---
+
+Use a trusted host with encrypted storage, enough space for temporary plaintext and a separate location for backups. Store the decryption secret separately. A snapshot includes the owner password hash, reports, templates, unused pictures and finals. Kira removes sessions from the copy.
+
+## Create a backup
+
+<Tabs>
+<Tab title="Settings and age">
+Open **Settings → Storage & backup → Create encrypted backup**. Enter the owner password and a separate high-entropy passphrase of 12–256 characters. Save the downloaded file on protected storage. Kira cannot recover the passphrase. The browser buffers the encrypted download.
+
+Install the age CLI for recovery. In Bash, set the path to your trusted download and use a fresh staging directory on encrypted storage.
+
+```bash
+set -eo pipefail
+umask 077
+backup="$HOME/Downloads/backup.sqlite.age"
+staging=$(mktemp -d "$HOME/.kira-stage.XXXXXXXX")
+age -d -o "$staging/copy.sqlite" "$backup"
+```
+</Tab>
+<Tab title="CLI and GnuPG">
+Run from the checkout in Bash with the source `KIRA_DATA` set. The backup command streams plaintext. Pipe it directly into GnuPG. Only retain a backup if the entire pipeline succeeds.
+
+```bash
+set -eo pipefail
+umask 077
+backup="$HOME/kira-$(date -u +%Y%m%dT%H%M%SZ).gpg"
+node scripts/storage.mjs backup | gpg --symmetric --output "$backup"
+staging=$(mktemp -d "$HOME/.kira-stage.XXXXXXXX")
+gpg --output "$staging/copy.sqlite" --decrypt "$backup"
+```
+
+For Compose, replace the command before the pipe with `docker compose exec -T kira node scripts/storage.mjs backup`. Keep encryption on the host.
+</Tab>
+</Tabs>
+
+## Verify and restore
+
+Continue in the same shell **only after successful decryption**. Never feed untrusted SQLite files to these tools. For Compose use the [volume procedure](#recover-a-compose-volume) below instead.
+
+```bash
+target=$(mktemp -d "$HOME/.kira-recovery.XXXXXXXX")
+KIRA_DATA="$staging" node scripts/storage.mjs verify < "$staging/copy.sqlite"
+KIRA_DATA="$target" node scripts/storage.mjs restore < "$staging/copy.sqlite"
+```
+
+Compare `version`, `reports`, `images`, `finals` and `mediaAndFilesSha256`. Verification checks SQLite integrity, foreign keys, image references, image digests and basic file signatures. The digest covers images and issued files. It cannot tell you whether you selected the right workspace.
+
+If the results agree, remove the staged plaintext and test the recovered server on a different port.
+
+```bash
+rm -- "$staging/copy.sqlite"
+rmdir -- "$staging"
+KIRA_DATA="$target" pnpm start -p 3100
+```
+
+Use a fresh browser profile at [the recovery address](http://127.0.0.1:3100). Cookies are shared across ports on the same host. Sign in with the owner password from the backup. Open an archived or active report, check pictures and compare a downloaded final against a trusted original with `sha256sum`. Restore resets sessions and delays automatic cleanup for at least 24 hours.
+
+## Recover a Compose volume
+
+Choose a **new** project name. Use the matching checkout and the decrypted staging file from above. Stop the original service before reusing port 3000.
+
+```bash
+project="kira-recovery-$(date -u +%Y%m%d%H%M%S)"
+docker compose -p "$project" build kira
+docker compose -p "$project" run --rm -T kira node scripts/storage.mjs verify < "$staging/copy.sqlite"
+docker compose -p "$project" run --rm -T kira node scripts/storage.mjs restore < "$staging/copy.sqlite"
+```
+
+Compare the same outputs, remove the staged plaintext and start with `docker compose -p "$project" up -d`. Verify sign-in and downloads before switching over. Record the new project name.
+
+<Warning>
+  Restore refuses to overwrite an existing database. On failure, keep the original workspace intact, clear any staged plaintext and retry in a fresh location. Keep a verified encrypted copy off-host and rehearse recovery after upgrades.
+</Warning>
